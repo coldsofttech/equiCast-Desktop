@@ -70,6 +70,14 @@ if TYPE_CHECKING:
     )
     from equicast_api.schemas.v1.users.accounts.accounts import AccountCreate, AccountResponse
     from equicast_api.schemas.v1.users.accounts.holdings import HoldingCreate, HoldingResponse
+    from equicast_api.schemas.v1.users.accounts.imports import (
+        ImportCommit,
+        ImportCommitResponse,
+        ImportInvalidRowResponse,
+        ImportPositionResponse,
+        ImportPreviewRequest,
+        ImportPreviewResponse,
+    )
     from equicast_api.schemas.v1.users.accounts.pies import (
         PieAllocation,
         PieAllocationsReplace,
@@ -167,6 +175,14 @@ _EXPORTS = {
         "HoldingCreate",
         "HoldingResponse",
     ),
+    "equicast_api.schemas.v1.users.accounts.imports": (
+        "ImportCommit",
+        "ImportCommitResponse",
+        "ImportInvalidRowResponse",
+        "ImportPositionResponse",
+        "ImportPreviewRequest",
+        "ImportPreviewResponse",
+    ),
     "equicast_api.schemas.v1.users.accounts.pies": (
         "PieAllocation",
         "PieAllocationsReplace",
@@ -211,6 +227,12 @@ __all__ = [
     "HistoryResponse",
     "HoldingCreate",
     "HoldingResponse",
+    "ImportCommit",
+    "ImportCommitResponse",
+    "ImportInvalidRowResponse",
+    "ImportPositionResponse",
+    "ImportPreviewRequest",
+    "ImportPreviewResponse",
     "IncomeTaxBandResponse",
     "InstrumentDetailsResponse",
     "InstrumentResponse",

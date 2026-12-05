@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from equicast.db.models.app_setting import AppSettingTable
     from equicast.db.models.base import Base
     from equicast.db.models.holding import HoldingTable
+    from equicast.db.models.import_batch import ImportBatchTable
     from equicast.db.models.isin_override import IsinOverrideTable
     from equicast.db.models.password_history import PasswordHistoryTable
     from equicast.db.models.pie import PieTable
@@ -23,6 +24,7 @@ __all__ = [
     "AppSettingTable",
     "Base",
     "HoldingTable",
+    "ImportBatchTable",
     "IsinOverrideTable",
     "PasswordHistoryTable",
     "PieHoldingTable",
@@ -39,6 +41,7 @@ _EXPORTS = {
     "equicast.db.models.app_setting": ("AppSettingTable",),
     "equicast.db.models.base": ("Base",),
     "equicast.db.models.holding": ("HoldingTable",),
+    "equicast.db.models.import_batch": ("ImportBatchTable",),
     "equicast.db.models.isin_override": ("IsinOverrideTable",),
     "equicast.db.models.password_history": ("PasswordHistoryTable",),
     "equicast.db.models.pie": ("PieTable",),

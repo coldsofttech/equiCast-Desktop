@@ -1,6 +1,6 @@
 import './AccountDetail.css';
 import { useCallback, useEffect, useState } from 'react';
-import { BsPencil, BsPlusLg, BsTrash } from 'react-icons/bs';
+import { BsPencil, BsPlusLg, BsTrash, BsUpload } from 'react-icons/bs';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   createHolding,
@@ -17,6 +17,7 @@ import { Drawer } from '../../../../shared/components/Drawer/Drawer.jsx';
 import { EmptyState } from '../../../../shared/components/EmptyState/EmptyState.jsx';
 import { HoldingSearch } from '../../../../shared/components/HoldingSearch/HoldingSearch.jsx';
 import { HoldingCard } from '../../../../shared/components/HoldingCard/HoldingCard.jsx';
+import { useImportFile } from '../../hooks/useImportFile.js';
 import { PieForm } from '../../components/PieForm/PieForm.jsx';
 import { Spotlight } from '../../../../shared/components/Spotlight/Spotlight.jsx';
 
@@ -52,6 +53,7 @@ export function AccountDetail({ user, balancesHidden = false }) {
   const [busy, setBusy] = useState(false);
   const [holdings, setHoldings] = useState(/** @type {Holding[]} */ ([]));
   const [addingHolding, setAddingHolding] = useState(false);
+  const importFile = useImportFile(user.id);
   const [pies, setPies] = useState(/** @type {Pie[]} */ ([]));
   const [addingPie, setAddingPie] = useState(false);
   const closeEditor = useCallback(() => setEditing(false), []);
@@ -138,6 +140,16 @@ export function AccountDetail({ user, balancesHidden = false }) {
         <div className="account-actions">
           <button
             type="button"
+            className="icon-button"
+            aria-label="Import holdings"
+            title="Import holdings"
+            disabled={importFile.busy}
+            onClick={() => importFile.start(account)}
+          >
+            <BsUpload aria-hidden="true" />
+          </button>
+          <button
+            type="button"
             className="icon-button icon-button-danger"
             aria-label="Delete account"
             title="Delete account"
@@ -156,6 +168,12 @@ export function AccountDetail({ user, balancesHidden = false }) {
           </button>
         </div>
       </div>
+
+      {importFile.error && (
+        <p className="login-error" role="alert">
+          {importFile.error}
+        </p>
+      )}
 
       <dl className="account-summary">
         <div className="profile-card">
@@ -285,6 +303,7 @@ export function AccountDetail({ user, balancesHidden = false }) {
         />
       </Drawer>
 
+      <input {...importFile.inputProps} />
       <Drawer open={addingPie} title="Add pie" onClose={closePieForm}>
         <PieForm
           submitLabel="Add pie"

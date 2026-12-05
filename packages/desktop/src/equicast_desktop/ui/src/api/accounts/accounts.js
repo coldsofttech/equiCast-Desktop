@@ -121,3 +121,29 @@ export const createPie = (userId, accountId, pie) =>
     method: 'POST',
     body: JSON.stringify(pie),
   });
+
+/**
+ * Read a file and list the positions it would write; nothing is saved until it is committed.
+ *
+ * @param {number} userId
+ * @param {number} accountId
+ * @param {{source: string, content: string}} file
+ */
+export const previewImport = (userId, accountId, file) =>
+  request(`/users/${userId}/accounts/${accountId}/imports`, {
+    method: 'POST',
+    body: JSON.stringify(file),
+  });
+
+/**
+ * Write a previewed import: every ticker in the file, or only the chosen ones.
+ *
+ * @param {number} userId
+ * @param {string} importId
+ * @param {string[] | null} tickers
+ */
+export const commitImport = (userId, importId, tickers) =>
+  request(`/users/${userId}/imports/${importId}/commit`, {
+    method: 'POST',
+    body: JSON.stringify({ tickers }),
+  });

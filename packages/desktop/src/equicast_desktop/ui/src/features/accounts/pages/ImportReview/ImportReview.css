@@ -1,0 +1,67 @@
+.import-toolbar {
+  margin: 1.5rem 0;
+}
+
+.import-toolbar {
+  align-items: flex-end;
+}
+
+.import-search {
+  flex: 1 1 15rem;
+  max-width: 24rem;
+  padding-left: 0.85rem;
+  color: var(--muted);
+}
+
+.import-filter {
+  min-width: 14rem;
+}
+
+/* The Screener table gives its first column all the spare room; here a different column grows. */
+.import-table td:first-child {
+  width: auto;
+  max-width: none;
+}
+
+.import-table-ready th:nth-child(2),
+.import-table-ready td:nth-child(2),
+.import-table-errors th:last-child,
+.import-table-errors td:last-child {
+  width: 100%;
+}
+
+.import-table-ready th:first-child,
+.import-table-ready td:first-child {
+  width: 2.5rem;
+}
+
+.import-table-errors td:last-child {
+  white-space: normal;
+}
+
+.import-accordion {
+  margin-bottom: 1rem;
+}
+
+.import-accordion-title {
+  margin: 0;
+  font-size: inherit;
+}
+
+.import-accordion-button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.import-accordion-panel {
+  margin-top: 1rem;
+}

@@ -13,6 +13,8 @@ import { Login } from './features/auth/pages/Login/Login.jsx';
 import { Profile } from './features/profile/pages/Profile/Profile.jsx';
 import { Screener } from './features/screener/pages/Screener/Screener.jsx';
 import { RecoverySetup } from './features/auth/pages/RecoverySetup/RecoverySetup.jsx';
+import { Import } from './features/accounts/pages/Import/Import.jsx';
+import { ImportReview } from './features/accounts/pages/ImportReview/ImportReview.jsx';
 import { Settings } from './features/settings/pages/Settings/Settings.jsx';
 
 const THEME_KEY = config.theme.storageKey;
@@ -116,6 +118,8 @@ export function App() {
                 />
               }
             />
+            <Route path="/import" element={<Import user={user} />} />
+            <Route path="/import/review" element={<ImportReview user={user} />} />
             <Route path="/settings" element={<Settings user={user} onSaved={setUser} />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>

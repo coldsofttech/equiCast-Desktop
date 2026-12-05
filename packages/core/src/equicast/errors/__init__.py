@@ -16,6 +16,7 @@ if TYPE_CHECKING:
         ValidationError,
     )
     from equicast.errors.holdings import HoldingExistsError, UnknownHoldingError
+    from equicast.errors.imports import DuplicateImportError, UnknownImportError
     from equicast.errors.pies import (
         PieExistsError,
         PieHoldingInUseError,
@@ -35,6 +36,7 @@ __all__ = [
     "AlreadyExistsError",
     "AuthenticationError",
     "DatabaseError",
+    "DuplicateImportError",
     "EquiCastError",
     "HoldingExistsError",
     "InvalidCredentialsError",
@@ -46,6 +48,7 @@ __all__ = [
     "TooManyAttemptsError",
     "UnknownAccountError",
     "UnknownHoldingError",
+    "UnknownImportError",
     "UnknownPieError",
     "UnknownUserError",
     "UserExistsError",
@@ -64,6 +67,7 @@ _EXPORTS = {
         "ValidationError",
     ),
     "equicast.errors.holdings": ("HoldingExistsError", "UnknownHoldingError"),
+    "equicast.errors.imports": ("DuplicateImportError", "UnknownImportError"),
     "equicast.errors.pies": (
         "PieExistsError",
         "PieHoldingInUseError",

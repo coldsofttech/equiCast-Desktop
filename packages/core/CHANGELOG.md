@@ -6,6 +6,7 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- Importing positions from a CSV into an account, extending what is already held and refusing a file that was imported before.
 - The core library behind equiCast, which never prints or exits so any front end can reuse it.
 - Sign-in with a local user database, with each user's data kept on their own computer.
 - Profiles with a name, username and picture, shown as tiles on the sign-in screen when there are one or two accounts.

@@ -38,6 +38,22 @@
   font-size: 1.1rem;
 }
 
+.account-section-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.import-review {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.import-review th,
+.import-review td {
+  padding: 0.35rem 0.5rem;
+  text-align: left;
+}
+
 .account-section-heading {
   display: flex;
   align-items: center;

@@ -10,6 +10,7 @@ from equicast import (
     AccountStore,
     AppSettingsStore,
     HoldingStore,
+    ImportStore,
     IsinStore,
     PieStore,
     SettingsStore,
@@ -33,6 +34,7 @@ from equicast_api.routers.v1.market.common import (
 )
 from equicast_api.routers.v1.users.accounts.accounts import get_account_store
 from equicast_api.routers.v1.users.accounts.holdings import get_holding_store
+from equicast_api.routers.v1.users.accounts.imports import get_import_store
 from equicast_api.routers.v1.users.accounts.pies import get_pie_store
 from equicast_api.routers.v1.users.isin import get_isin_store
 from equicast_api.routers.v1.users.users import get_settings_store, get_user_store
@@ -133,6 +135,7 @@ def stores(tmp_path: Path) -> SimpleNamespace:
         settings=SettingsStore(path),
         accounts=AccountStore(path),
         holdings=HoldingStore(path),
+        imports=ImportStore(path),
         pies=PieStore(path),
         isins=IsinStore(path, isin_list),
         isin_list=isin_list,
@@ -165,6 +168,7 @@ def client(
     app.dependency_overrides[get_settings_store] = lambda: stores.settings
     app.dependency_overrides[get_account_store] = lambda: stores.accounts
     app.dependency_overrides[get_holding_store] = lambda: stores.holdings
+    app.dependency_overrides[get_import_store] = lambda: stores.imports
     app.dependency_overrides[get_pie_store] = lambda: stores.pies
     app.dependency_overrides[get_isin_store] = lambda: stores.isins
     app.dependency_overrides[get_app_settings] = lambda: stores.app_settings

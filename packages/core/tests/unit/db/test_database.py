@@ -15,6 +15,7 @@ TABLES = {
     "users",
     "accounts",
     "holdings",
+    "import_batches",
     "pies",
     "pie_holdings",
     "isin_overrides",
@@ -38,7 +39,7 @@ def _version(db: Database) -> str:
 def test_the_migrations_folder_holds_the_versions() -> None:
     names = sorted(p.name for p in (MIGRATIONS / "versions").glob("0*.py"))
     assert names[0].startswith("0001")
-    assert len(names) == 17
+    assert len(names) == 18
     assert module.BASELINE == "0001"
 
 
@@ -47,7 +48,7 @@ def test_a_new_file_gets_every_table(tmp_path: Path) -> None:
 
 
 def test_a_new_file_is_at_the_latest_version(database: Database) -> None:
-    assert _version(database) == "0017"
+    assert _version(database) == "0018"
 
 
 def test_the_path_is_kept(tmp_path: Path) -> None:
@@ -81,7 +82,7 @@ def test_opening_an_existing_file_again_changes_nothing(tmp_path: Path) -> None:
         session.execute(text("INSERT INTO app_settings (key, value) VALUES ('k', 'v')"))
         session.commit()
     second = Database(tmp_path / "x.db")
-    assert _version(second) == "0017"
+    assert _version(second) == "0018"
     with second.session() as session:
         assert session.execute(text("SELECT value FROM app_settings")).scalar() == "v"
 
@@ -144,7 +145,7 @@ def test_a_file_from_before_alembic_is_stamped_and_brought_up_to_date(tmp_path: 
     raw.commit()
     raw.close()
     db = Database(path)
-    assert _version(db) == "0017"
+    assert _version(db) == "0018"
     assert _tables(db) >= TABLES
     with db.session() as session:
         assert session.execute(text("SELECT username FROM users")).scalar() == "alice"
@@ -159,7 +160,7 @@ def test_an_unversioned_older_layout_is_recreated(tmp_path: Path) -> None:
     raw.commit()
     raw.close()
     db = Database(path)
-    assert _version(db) == "0017"
+    assert _version(db) == "0018"
     columns = {c["name"] for c in inspect(db.engine).get_columns("users")}
     assert "username" in columns
     assert "name" not in columns
@@ -229,4 +230,4 @@ def test_several_threads_may_open_the_same_new_file(tmp_path: Path) -> None:
     for thread in threads:
         thread.join()
     assert errors == []
-    assert _version(Database(path)) == "0017"
+    assert _version(Database(path)) == "0018"

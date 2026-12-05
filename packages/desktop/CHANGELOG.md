@@ -6,6 +6,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- An import wizard for holdings, opened from an account's Holdings section or from Settings, with a downloadable CSV template.
 - The equiCast desktop app: a native Windows window for the tool, with a `--no-window` mode that only serves the app so a browser can be used.
 - Sign-in with profile tiles when there are one or two accounts, a floating chip cloud on the brand panel, and a forgotten password reset with security questions.
 - A Dashboard with a greeting by name, an Accounts page with account cards, and account pages with holdings and pies.

@@ -37,14 +37,16 @@ const isScreenerShortcut = (event) =>
   event.key.toLowerCase() === shortcutKey;
 
 /**
- * Arrow icon: returns to the page the holding or pie was opened from. Only on a holding or pie
- * page, and not when it was opened from the search, which has no page to go back to.
+ * Arrow icon: returns to the page the holding, pie or import review was opened from. Only on one
+ * of those pages, and not when it was opened from the search, which has no page to go back to.
  */
 function BackTool() {
   const navigate = useNavigate();
   const { pathname, state } = useLocation();
   const onPie = /^\/accounts\/[^/]+\/pies\/[^/]+/.test(pathname);
-  if (!(pathname.startsWith(`${routes.holdings}/`) || onPie) || state?.fromSearch) return null;
+  const onReview = pathname === `${routes.import}/review`;
+  if (!(pathname.startsWith(`${routes.holdings}/`) || onPie || onReview) || state?.fromSearch)
+    return null;
 
   return (
     <>
@@ -222,6 +224,14 @@ function AccountTool({ user, onLogout }) {
             onClick={() => setOpen(false)}
           >
             Accounts
+          </a>
+          <a
+            href={`#${routes.import}`}
+            role="menuitem"
+            className="account-item"
+            onClick={() => setOpen(false)}
+          >
+            Import
           </a>
           <hr className="account-divider" />
           <a

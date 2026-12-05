@@ -12,6 +12,8 @@ const api = vi.hoisted(() => ({
   getAccount: vi.fn(),
   listHoldings: vi.fn(),
   listPies: vi.fn(),
+  previewImport: vi.fn(),
+  commitImport: vi.fn(),
   removeAccount: vi.fn(),
   updateAccount: vi.fn(),
   useAccountTypes: () => [{ code: 'ISA', name: 'Individual Savings Account' }],

@@ -1,0 +1,154 @@
+from pathlib import Path
+
+import pytest
+
+from equicast import (
+    AccountStore,
+    DuplicateImportError,
+    HoldingStore,
+    ImportStore,
+    UnknownAccountError,
+    UnknownImportError,
+    UserStore,
+    ValidationError,
+)
+from equicast.security import passwords as password_module
+
+CSV = b"ticker,no_of_shares,average_price\nAAPL,2,100\nMSFT,1,50\nbad,x,1\n"
+
+
+@pytest.fixture(autouse=True)
+def _cheap_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(password_module._SCRYPT, "n", 2**4)
+
+
+class World:
+    def __init__(self, path: Path) -> None:
+        users = UserStore(path)
+        self.alice = users.register("alice", "correct horse").id
+        self.bob = users.register("bob", "correct horse").id
+        accounts = AccountStore(path)
+        self.isa = accounts.create(self.alice, "My ISA", "ISA").id
+        self.gia = accounts.create(self.alice, "My GIA", "GIA").id
+        self.holdings = HoldingStore(path)
+        self.imports = ImportStore(path)
+
+
+@pytest.fixture
+def world(tmp_path: Path) -> World:
+    return World(tmp_path / "imports.db")
+
+
+def _held(world: World, account: int) -> dict[str, tuple[float, float]]:
+    return {
+        h.ticker: (h.quantity, h.average_price)
+        for h in world.holdings.for_account(world.alice, account)
+    }
+
+
+def test_preview_writes_nothing_and_reports_bad_rows(world: World) -> None:
+    preview = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+
+    assert [p.ticker for p in preview.positions] == ["AAPL", "MSFT"]
+    assert [r.row_number for r in preview.invalid_rows] == [4]
+    assert _held(world, world.isa) == {}
+
+
+def test_commit_creates_and_extends_positions(world: World) -> None:
+    world.holdings.add(world.alice, world.isa, "aapl", quantity=2, average_price=200)
+    preview = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+
+    planned = world.imports.commit(world.alice, preview.import_id)
+
+    assert [p.ticker for p in planned] == ["AAPL", "MSFT"]
+    assert _held(world, world.isa) == {"AAPL": (4, 150), "MSFT": (1, 50)}
+
+
+def test_commit_can_take_only_chosen_tickers(world: World) -> None:
+    preview = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+
+    world.imports.commit(world.alice, preview.import_id, ["msft"])
+
+    assert _held(world, world.isa) == {"MSFT": (1, 50)}
+
+
+def test_commit_refuses_a_ticker_not_in_the_file(world: World) -> None:
+    preview = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+
+    with pytest.raises(ValidationError, match="TSLA"):
+        world.imports.commit(world.alice, preview.import_id, ["TSLA"])
+    assert _held(world, world.isa) == {}
+
+
+def test_commit_uses_the_holding_as_it_is_now(world: World) -> None:
+    preview = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    world.holdings.add(world.alice, world.isa, "MSFT", quantity=1, average_price=150)
+
+    world.imports.commit(world.alice, preview.import_id)
+
+    assert _held(world, world.isa)["MSFT"] == (2, 100)
+
+
+def test_a_file_cannot_be_imported_twice_into_an_account(world: World) -> None:
+    preview = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    world.imports.commit(world.alice, preview.import_id)
+
+    with pytest.raises(DuplicateImportError):
+        world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    world.imports.preview(world.alice, world.gia, "average_price", CSV)
+
+
+def test_two_previews_of_one_file_commit_only_once(world: World) -> None:
+    first = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    second = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    world.imports.commit(world.alice, first.import_id)
+
+    with pytest.raises(DuplicateImportError):
+        world.imports.commit(world.alice, second.import_id)
+    assert _held(world, world.isa)["AAPL"] == (2, 100)
+
+
+def test_a_preview_commits_once_and_only_for_its_user(world: World) -> None:
+    preview = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+
+    with pytest.raises(UnknownImportError):
+        world.imports.commit(world.bob, preview.import_id)
+    world.imports.commit(world.alice, preview.import_id)
+    with pytest.raises(UnknownImportError):
+        world.imports.commit(world.alice, preview.import_id)
+
+
+def test_an_expired_preview_is_gone(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    import time
+
+    preview = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    real = time.monotonic()
+    monkeypatch.setattr(time, "monotonic", lambda: real + 16 * 60)
+
+    with pytest.raises(UnknownImportError):
+        world.imports.commit(world.alice, preview.import_id)
+
+
+def test_preview_checks_source_account_and_size(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with pytest.raises(ValidationError, match="source"):
+        world.imports.preview(world.alice, world.isa, "nope", CSV)
+    with pytest.raises(UnknownAccountError):
+        world.imports.preview(world.bob, world.isa, "average_price", CSV)
+    monkeypatch.setattr("equicast.imports.MAX_FILE_BYTES", 10)
+    with pytest.raises(ValidationError, match="MB"):
+        world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    monkeypatch.setattr("equicast.imports.MAX_FILE_BYTES", 10**6)
+    monkeypatch.setattr("equicast.imports.MAX_ROWS", 2)
+    with pytest.raises(ValidationError, match="rows"):
+        world.imports.preview(world.alice, world.isa, "average_price", CSV)
+
+
+def test_overlong_tickers_become_invalid_rows(world: World) -> None:
+    csv = b"ticker,no_of_shares,average_price\n" + b"X" * 40 + b",1,1\nAAPL,1,1\n"
+
+    preview = world.imports.preview(world.alice, world.isa, "average_price", csv)
+
+    assert [p.ticker for p in preview.positions] == ["AAPL"]
+    assert len(preview.invalid_rows) == 1

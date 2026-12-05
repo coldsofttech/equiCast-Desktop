@@ -7,6 +7,7 @@ Technical documentation for this project lives in this folder. The top-level [RE
 - [Architecture](architecture.md): how checks, workflows, governance and releases fit together.
 - [API](api.md): running the API on its own, settings, endpoints and the OpenAPI contract.
 - [Pies](pies.md): target allocations, the 100% rule, and moving quantity between a pie and its account.
+- [Importing positions](importing-transactions.md): the CSV, preview and commit, and how a re-import is blocked.
 - [ISINs](isin.md): how a missing ISIN is resolved, reported and added to the community list.
 - [UI](ui.md): the Windows window, the React frontend and how it talks to Python.
 - [Security](security.md): how requests are protected in the window and when run standalone.

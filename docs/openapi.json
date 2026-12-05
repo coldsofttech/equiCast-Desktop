@@ -727,6 +727,180 @@
         "title": "HoldingResponse",
         "type": "object"
       },
+      "ImportCommit": {
+        "properties": {
+          "tickers": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                "maxItems": 5000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tickers to import; leave out to import every ticker in the file.",
+            "title": "Tickers"
+          }
+        },
+        "title": "ImportCommit",
+        "type": "object"
+      },
+      "ImportCommitResponse": {
+        "properties": {
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/ImportPositionResponse"
+            },
+            "title": "Positions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "positions"
+        ],
+        "title": "ImportCommitResponse",
+        "type": "object"
+      },
+      "ImportInvalidRowResponse": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "row_number": {
+            "title": "Row Number",
+            "type": "integer"
+          },
+          "ticker": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticker"
+          }
+        },
+        "required": [
+          "row_number",
+          "reason"
+        ],
+        "title": "ImportInvalidRowResponse",
+        "type": "object"
+      },
+      "ImportPositionResponse": {
+        "properties": {
+          "add_average_price": {
+            "description": "Average price in the file.",
+            "title": "Add Average Price",
+            "type": "number"
+          },
+          "add_quantity": {
+            "description": "Shares in the file.",
+            "title": "Add Quantity",
+            "type": "number"
+          },
+          "average_price": {
+            "description": "Average price after the import.",
+            "title": "Average Price",
+            "type": "number"
+          },
+          "existing": {
+            "description": "The account already holds this ticker.",
+            "title": "Existing",
+            "type": "boolean"
+          },
+          "quantity": {
+            "description": "Shares held after the import.",
+            "title": "Quantity",
+            "type": "number"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "add_quantity",
+          "add_average_price",
+          "quantity",
+          "average_price",
+          "existing"
+        ],
+        "title": "ImportPositionResponse",
+        "type": "object"
+      },
+      "ImportPreviewRequest": {
+        "properties": {
+          "content": {
+            "description": "The text of the file.",
+            "examples": [
+              "ticker,no_of_shares,average_price\nAAPL,2,100\n"
+            ],
+            "maxLength": 5242880,
+            "title": "Content",
+            "type": "string"
+          },
+          "source": {
+            "description": "How to read the file; `average_price` is a CSV of ticker, shares and price.",
+            "examples": [
+              "average_price"
+            ],
+            "maxLength": 40,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "content"
+        ],
+        "title": "ImportPreviewRequest",
+        "type": "object"
+      },
+      "ImportPreviewResponse": {
+        "properties": {
+          "import_id": {
+            "description": "Pass to commit; valid for 15 minutes.",
+            "title": "Import Id",
+            "type": "string"
+          },
+          "invalid_rows": {
+            "items": {
+              "$ref": "#/components/schemas/ImportInvalidRowResponse"
+            },
+            "title": "Invalid Rows",
+            "type": "array"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/ImportPositionResponse"
+            },
+            "title": "Positions",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "import_id",
+          "source",
+          "positions",
+          "invalid_rows"
+        ],
+        "title": "ImportPreviewResponse",
+        "type": "object"
+      },
       "IncomeTaxBandResponse": {
         "properties": {
           "code": {
@@ -1485,6 +1659,52 @@
         "title": "PasswordReset",
         "type": "object"
       },
+      "PieAllocation": {
+        "properties": {
+          "symbol": {
+            "examples": [
+              "AAPL"
+            ],
+            "maxLength": 20,
+            "title": "Symbol",
+            "type": "string"
+          },
+          "target_pct": {
+            "description": "Target share of the pie, up to 2 decimals.",
+            "examples": [
+              33.33
+            ],
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Target Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "symbol",
+          "target_pct"
+        ],
+        "title": "PieAllocation",
+        "type": "object"
+      },
+      "PieAllocationsReplace": {
+        "properties": {
+          "allocations": {
+            "description": "The pie's whole allocation set: empty, or totalling exactly 100%.",
+            "items": {
+              "$ref": "#/components/schemas/PieAllocation"
+            },
+            "maxItems": 500,
+            "title": "Allocations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "allocations"
+        ],
+        "title": "PieAllocationsReplace",
+        "type": "object"
+      },
       "PieCreate": {
         "properties": {
           "description": {
@@ -1525,6 +1745,110 @@
         "title": "PieCreate",
         "type": "object"
       },
+      "PieHoldingResponse": {
+        "properties": {
+          "actual_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of the pie's total value; null if no price.",
+            "title": "Actual Pct"
+          },
+          "average_price": {
+            "title": "Average Price",
+            "type": "number"
+          },
+          "drift_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Actual minus target, in percentage points; null if no price.",
+            "title": "Drift Pct"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest price; null if unknown.",
+            "title": "Price"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "number"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "target_pct": {
+            "title": "Target Pct",
+            "type": "number"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Quantity x price; null if no price.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "symbol",
+          "target_pct",
+          "quantity",
+          "average_price"
+        ],
+        "title": "PieHoldingResponse",
+        "type": "object"
+      },
+      "PieMove": {
+        "properties": {
+          "percent": {
+            "description": "Share of the quantity the source holds now, up to 2 decimals; 100 moves all.",
+            "examples": [
+              50
+            ],
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Percent",
+            "type": "number"
+          },
+          "symbol": {
+            "examples": [
+              "AAPL"
+            ],
+            "maxLength": 20,
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "percent"
+        ],
+        "title": "PieMove",
+        "type": "object"
+      },
       "PieResponse": {
         "properties": {
           "description": {
@@ -1557,6 +1881,52 @@
           "name"
         ],
         "title": "PieResponse",
+        "type": "object"
+      },
+      "PieUpdate": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bootstrap icon, such as 'bs:BsBank'. Null clears it.",
+            "title": "Icon"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "Tech giants"
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "PieUpdate",
         "type": "object"
       },
       "PressureResponse": {
@@ -2397,6 +2767,21 @@
       },
       "ScreenerRowResponse": {
         "properties": {
+          "avg_volume": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Average daily volume, in units traded.",
+            "examples": [
+              48200000
+            ],
+            "title": "Avg Volume"
+          },
           "cagr": {
             "anyOf": [
               {
@@ -2459,6 +2844,21 @@
             "maxLength": 50,
             "title": "Exchange",
             "type": "string"
+          },
+          "expiry": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a future's contract expires, in Unix seconds.",
+            "examples": [
+              1797811200
+            ],
+            "title": "Expiry"
           },
           "icon_url": {
             "anyOf": [
@@ -2573,6 +2973,21 @@
             "maxItems": 600,
             "title": "Trend",
             "type": "array"
+          },
+          "volatility": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How much the price moved over the last year, in percent a year.",
+            "examples": [
+              18.5
+            ],
+            "title": "Volatility"
           }
         },
         "required": [
@@ -2588,6 +3003,9 @@
           "price",
           "change",
           "cagr",
+          "volume",
+          "volatility",
+          "expiry",
           "symbol",
           "name"
         ],
@@ -4480,6 +4898,76 @@
         ]
       }
     },
+    "/api/v1/users/{user_id}/accounts/{account_id}/imports": {
+      "post": {
+        "description": "Read a file and return the positions it would write. Nothing is saved until commit.",
+        "operationId": "preview_import_api_v1_users__user_id__accounts__account_id__imports_post",
+        "parameters": [
+          {
+            "description": "The user's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "The user's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The account's id.",
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "description": "The account's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such account."
+          },
+          "409": {
+            "description": "The file was already imported into the account."
+          },
+          "422": {
+            "description": "Unknown source or unreadable file."
+          }
+        },
+        "summary": "Preview an import",
+        "tags": [
+          "v1",
+          "imports"
+        ]
+      }
+    },
     "/api/v1/users/{user_id}/accounts/{account_id}/pies": {
       "get": {
         "description": "Return the account's pies, oldest first.",
@@ -4613,6 +5101,607 @@
         "tags": [
           "v1",
           "pies"
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}/accounts/{account_id}/pies/{pie_id}": {
+      "delete": {
+        "description": "Delete a pie and its allocations. Refused while any of its holdings has a quantity.",
+        "operationId": "delete_pie_api_v1_users__user_id__accounts__account_id__pies__pie_id__delete",
+        "parameters": [
+          {
+            "description": "The user's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "The user's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The account's id.",
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "description": "The account's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Account Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The pie's id.",
+            "in": "path",
+            "name": "pie_id",
+            "required": true,
+            "schema": {
+              "description": "The pie's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Pie Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such account or pie."
+          },
+          "409": {
+            "description": "A holding in the pie still has a quantity; export it first."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete a pie",
+        "tags": [
+          "v1",
+          "pies"
+        ]
+      },
+      "patch": {
+        "description": "Change a pie's name, description or icon; fields left out stay as they are.",
+        "operationId": "update_pie_api_v1_users__user_id__accounts__account_id__pies__pie_id__patch",
+        "parameters": [
+          {
+            "description": "The user's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "The user's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The account's id.",
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "description": "The account's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Account Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The pie's id.",
+            "in": "path",
+            "name": "pie_id",
+            "required": true,
+            "schema": {
+              "description": "The pie's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Pie Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PieUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PieResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such account or pie."
+          },
+          "409": {
+            "description": "The account already has a pie with this name."
+          },
+          "422": {
+            "description": "Invalid pie details."
+          }
+        },
+        "summary": "Edit a pie",
+        "tags": [
+          "v1",
+          "pies"
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}/accounts/{account_id}/pies/{pie_id}/export": {
+      "post": {
+        "description": "Move a percentage of a pie holding's quantity, and its cost, into the account.\n\nThe pie keeps the row and its target, even when its quantity reaches zero.",
+        "operationId": "export_from_pie_api_v1_users__user_id__accounts__account_id__pies__pie_id__export_post",
+        "parameters": [
+          {
+            "description": "The user's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "The user's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The account's id.",
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "description": "The account's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Account Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The pie's id.",
+            "in": "path",
+            "name": "pie_id",
+            "required": true,
+            "schema": {
+              "description": "The pie's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Pie Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The market data provider the signed-in user chose.",
+            "in": "header",
+            "name": "x-market-provider",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Provider",
+              "default": "yahoo_finance",
+              "description": "The market data provider the signed-in user chose."
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PieMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PieHoldingResponse"
+                  },
+                  "title": "Response Export From Pie Api V1 Users  User Id  Accounts  Account Id  Pies  Pie Id  Export Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such account, pie or holding."
+          },
+          "422": {
+            "description": "Invalid percentage, or no quantity to move."
+          }
+        },
+        "summary": "Move a pie holding into the account",
+        "tags": [
+          "v1",
+          "pies"
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}/accounts/{account_id}/pies/{pie_id}/holdings": {
+      "get": {
+        "description": "Return the pie's holdings with target, actual weight and drift, oldest first.\n\nActual weight is each holding's value (quantity x latest price) over the pie's total value.\nA holding with a quantity but no known price has null value, weight and drift.",
+        "operationId": "list_pie_holdings_api_v1_users__user_id__accounts__account_id__pies__pie_id__holdings_get",
+        "parameters": [
+          {
+            "description": "The user's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "The user's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The account's id.",
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "description": "The account's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Account Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The pie's id.",
+            "in": "path",
+            "name": "pie_id",
+            "required": true,
+            "schema": {
+              "description": "The pie's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Pie Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The market data provider the signed-in user chose.",
+            "in": "header",
+            "name": "x-market-provider",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Provider",
+              "default": "yahoo_finance",
+              "description": "The market data provider the signed-in user chose."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PieHoldingResponse"
+                  },
+                  "title": "Response List Pie Holdings Api V1 Users  User Id  Accounts  Account Id  Pies  Pie Id  Holdings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such account or pie."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List a pie's holdings",
+        "tags": [
+          "v1",
+          "pies"
+        ]
+      },
+      "put": {
+        "description": "Store the pie's whole allocation set at once, or nothing at all.\n\nA non-empty set must total exactly 100%, with no repeated symbol and each allocation above 0\nand at most 100, to 2 decimals. Symbols already in the pie keep their quantity; new ones\nstart at zero. Leaving out a symbol that still has a quantity is refused.",
+        "operationId": "replace_pie_holdings_api_v1_users__user_id__accounts__account_id__pies__pie_id__holdings_put",
+        "parameters": [
+          {
+            "description": "The user's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "The user's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The account's id.",
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "description": "The account's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Account Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The pie's id.",
+            "in": "path",
+            "name": "pie_id",
+            "required": true,
+            "schema": {
+              "description": "The pie's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Pie Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The market data provider the signed-in user chose.",
+            "in": "header",
+            "name": "x-market-provider",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Provider",
+              "default": "yahoo_finance",
+              "description": "The market data provider the signed-in user chose."
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PieAllocationsReplace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PieHoldingResponse"
+                  },
+                  "title": "Response Replace Pie Holdings Api V1 Users  User Id  Accounts  Account Id  Pies  Pie Id  Holdings Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such account or pie."
+          },
+          "409": {
+            "description": "A holding left out still has a quantity; export it first."
+          },
+          "422": {
+            "description": "Invalid allocations: duplicates, out of range, or not totalling 100%."
+          }
+        },
+        "summary": "Replace a pie's allocations",
+        "tags": [
+          "v1",
+          "pies"
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}/accounts/{account_id}/pies/{pie_id}/import": {
+      "post": {
+        "description": "Move a percentage of an account holding's quantity, and its cost, into the pie.\n\nThe account no longer holds what moved. Targets never change; a symbol new to the pie starts\nat a 0% target.",
+        "operationId": "import_into_pie_api_v1_users__user_id__accounts__account_id__pies__pie_id__import_post",
+        "parameters": [
+          {
+            "description": "The user's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "The user's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The account's id.",
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "description": "The account's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Account Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The pie's id.",
+            "in": "path",
+            "name": "pie_id",
+            "required": true,
+            "schema": {
+              "description": "The pie's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Pie Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The market data provider the signed-in user chose.",
+            "in": "header",
+            "name": "x-market-provider",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Provider",
+              "default": "yahoo_finance",
+              "description": "The market data provider the signed-in user chose."
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PieMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PieHoldingResponse"
+                  },
+                  "title": "Response Import Into Pie Api V1 Users  User Id  Accounts  Account Id  Pies  Pie Id  Import Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such account, pie or holding."
+          },
+          "422": {
+            "description": "Invalid percentage, or no quantity to move."
+          }
+        },
+        "summary": "Move an account holding into a pie",
+        "tags": [
+          "v1",
+          "pies"
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}/imports/{import_id}/commit": {
+      "post": {
+        "description": "Write a previewed import: every ticker in the file, or only the chosen ones.",
+        "operationId": "commit_import_api_v1_users__user_id__imports__import_id__commit_post",
+        "parameters": [
+          {
+            "description": "The user's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "The user's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The id of a previewed import.",
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "description": "The id of a previewed import.",
+              "maxLength": 64,
+              "title": "Import Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportCommit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportCommitResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such import, or it has expired."
+          },
+          "409": {
+            "description": "The file was already imported into the account."
+          },
+          "422": {
+            "description": "A chosen ticker is not in the file."
+          }
+        },
+        "summary": "Commit an import",
+        "tags": [
+          "v1",
+          "imports"
         ]
       }
     },
@@ -5956,6 +7045,28 @@
             }
           },
           {
+            "description": "Only these symbols, separated by commas.",
+            "in": "query",
+            "name": "symbols",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only these symbols, separated by commas.",
+              "examples": [
+                "^GSPC,^FTSE"
+              ],
+              "title": "Symbols"
+            }
+          },
+          {
             "description": "Also list a company on every exchange it is listed on.",
             "in": "query",
             "name": "include_duplicates",
@@ -6094,6 +7205,258 @@
             }
           },
           {
+            "description": "Yearly cost of an ETF or fund, in percent.",
+            "in": "query",
+            "name": "expense_ratio_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Yearly cost of an ETF or fund, in percent.",
+              "title": "Expense Ratio Max"
+            }
+          },
+          {
+            "description": "Beta at most; 5-year for a stock, 3-year for an ETF or fund.",
+            "in": "query",
+            "name": "beta_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Beta at most; 5-year for a stock, 3-year for an ETF or fund.",
+              "title": "Beta Max"
+            }
+          },
+          {
+            "description": "Volatility at most, in percent a year over the last year.",
+            "in": "query",
+            "name": "volatility_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Volatility at most, in percent a year over the last year.",
+              "title": "Volatility Max"
+            }
+          },
+          {
+            "description": "A currency pair's first currency.",
+            "in": "query",
+            "name": "base_currency",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z]{3}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A currency pair's first currency.",
+              "examples": [
+                "EUR"
+              ],
+              "title": "Base Currency"
+            }
+          },
+          {
+            "description": "A currency pair's second currency.",
+            "in": "query",
+            "name": "quote_currency",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z]{3}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A currency pair's second currency.",
+              "examples": [
+                "USD"
+              ],
+              "title": "Quote Currency"
+            }
+          },
+          {
+            "description": "Average daily volume at least.",
+            "in": "query",
+            "name": "volume_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Average daily volume at least.",
+              "title": "Volume Min"
+            }
+          },
+          {
+            "description": "Volume over the last day, at least; crypto only.",
+            "in": "query",
+            "name": "volume_24h_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Volume over the last day, at least; crypto only.",
+              "title": "Volume 24H Min"
+            }
+          },
+          {
+            "description": "Coins in circulation, at least; crypto only.",
+            "in": "query",
+            "name": "circulating_supply_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Coins in circulation, at least; crypto only.",
+              "title": "Circulating Supply Min"
+            }
+          },
+          {
+            "description": "A future's contract expires within this many days.",
+            "in": "query",
+            "name": "expires_within_days",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A future's contract expires within this many days.",
+              "title": "Expires Within Days"
+            }
+          },
+          {
+            "description": "A future's open contracts, at least.",
+            "in": "query",
+            "name": "open_interest_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A future's open contracts, at least.",
+              "title": "Open Interest Min"
+            }
+          },
+          {
+            "description": "Only this fund family's.",
+            "in": "query",
+            "name": "fund_family",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this fund family's.",
+              "title": "Fund Family"
+            }
+          },
+          {
+            "description": "Only this fund category's.",
+            "in": "query",
+            "name": "fund_category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this fund category's.",
+              "title": "Fund Category"
+            }
+          },
+          {
+            "description": "Years since an ETF or fund launched.",
+            "in": "query",
+            "name": "fund_age_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Years since an ETF or fund launched.",
+              "title": "Fund Age Min"
+            }
+          },
+          {
             "description": "Day change, in percent.",
             "in": "query",
             "name": "change_min",
@@ -6207,6 +7570,69 @@
         ]
       }
     },
+    "/api/v1/users/{user_id}/market/screener/categories": {
+      "get": {
+        "description": "Return the fund categories of a type, by name, to filter by.",
+        "operationId": "list_screener_categories_api_v1_users__user_id__market_screener_categories_get",
+        "parameters": [
+          {
+            "description": "The user's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "The user's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "What to screen.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InstrumentType",
+              "default": "ETF",
+              "description": "What to screen."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GroupResponse"
+                  },
+                  "title": "Response List Screener Categories Api V1 Users  User Id  Market Screener Categories Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List the fund categories of a type",
+        "tags": [
+          "v1",
+          "market"
+        ]
+      }
+    },
     "/api/v1/users/{user_id}/market/screener/exchanges": {
       "get": {
         "description": "Return the exchanges that have instruments of a type, largest first, to filter by.",
@@ -6283,6 +7709,69 @@
           }
         },
         "summary": "List the exchanges of a type",
+        "tags": [
+          "v1",
+          "market"
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}/market/screener/families": {
+      "get": {
+        "description": "Return the fund families of a type, by name, to filter by.",
+        "operationId": "list_screener_families_api_v1_users__user_id__market_screener_families_get",
+        "parameters": [
+          {
+            "description": "The user's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "The user's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "What to screen.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InstrumentType",
+              "default": "ETF",
+              "description": "What to screen."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GroupResponse"
+                  },
+                  "title": "Response List Screener Families Api V1 Users  User Id  Market Screener Families Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List the fund families of a type",
         "tags": [
           "v1",
           "market"

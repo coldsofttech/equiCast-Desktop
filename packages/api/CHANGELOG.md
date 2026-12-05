@@ -6,6 +6,7 @@ All notable changes to `equicast-api` are documented here. The format follows [K
 
 ### Added
 
+- Previewing and committing a positions CSV import into an account.
 - The equiCast API as a standalone package, with health and readiness checks.
 - Sign-in, profile, password change and a forgotten password reset with security questions.
 - Settings for currency, transaction type, tax details, the market data vendor and the log level, and a way to delete your account along with its market and Screener data.
