@@ -58,7 +58,7 @@ def test_commit_creates_and_extends_positions(world: World) -> None:
     world.holdings.add(world.alice, world.isa, "aapl", quantity=2, average_price=200)
     preview = world.imports.preview(world.alice, world.isa, "average_price", CSV)
 
-    planned = world.imports.commit(world.alice, preview.import_id)
+    planned = world.imports.commit(world.alice, preview.import_id).positions
 
     assert [p.ticker for p in planned] == ["AAPL", "MSFT"]
     assert _held(world, world.isa) == {"AAPL": (4, 150), "MSFT": (1, 50)}

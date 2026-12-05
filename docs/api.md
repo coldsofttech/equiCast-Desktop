@@ -39,7 +39,7 @@ Read from `EQUICAST_API_*` environment variables or a `.env` file. List values a
 | `POST /api/v1/auth/recovery/verify` | Check the answers before asking for a new password (shares the lock below) |
 | `POST /api/v1/auth/recovery/reset` | Reset a forgotten password with the answers (locks for 5 minutes after 5 wrong tries) |
 | `GET`, `PUT /api/v1/users/{id}/recovery` | See or replace an account's security questions |
-| `POST /api/v1/users/{id}/accounts/{account_id}/imports`, `POST /api/v1/users/{id}/imports/{import_id}/commit` | Preview a positions CSV, then write it (see [Importing positions](importing-transactions.md)) |
+| `POST /api/v1/users/{id}/accounts/{account_id}/imports`, `POST /api/v1/users/{id}/imports/{import_id}/commit` | Preview a positions or trades CSV, then write it (see [Importing positions](importing-transactions.md)) |
 
 Accounts are kept in a local SQLite database. Errors use the problem-details format (`application/problem+json`).
 

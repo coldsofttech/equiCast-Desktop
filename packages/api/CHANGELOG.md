@@ -6,6 +6,7 @@ All notable changes to `equicast-api` are documented here. The format follows [K
 
 ### Added
 
+- The import preview and commit accept a trades CSV and report trades added, duplicates skipped and sells rejected.
 - Previewing and committing a positions CSV import into an account.
 - The equiCast API as a standalone package, with health and readiness checks.
 - Sign-in, profile, password change and a forgotten password reset with security questions.

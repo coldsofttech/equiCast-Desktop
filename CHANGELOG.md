@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Import a CSV of dated buys and sells into an account, skipping trades already imported.
 - Import holdings from a CSV of tickers, shares and average prices into an account, from the account page or Settings.
 - The Screener's Futures tab shows each contract's expiry, can filter by days to expiry and open interest, and has an **Expiring soon** chip (contracts expiring within 30 days). Existing futures fill in over the next refresh.
 - The Screener's Crypto tab can filter by 24-hour volume and circulating supply, has a **Stablecoins** chip, and lists 12 more coins, including USDT, USDC, DAI and USDe. Existing coins fill in over the next refresh.

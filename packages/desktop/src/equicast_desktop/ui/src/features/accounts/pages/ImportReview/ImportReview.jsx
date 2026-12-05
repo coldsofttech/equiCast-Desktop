@@ -18,7 +18,64 @@ import { SortHeader } from '../../../screener/components/ScreenerResults/SortHea
  *   average_price: number, existing: boolean }} Position
  * @typedef {{ name: string, type: string, icon: string, currency: string }} Details
  * @typedef {{ row_number: number, ticker: string | null, reason: string }} InvalidRow
+ * @typedef {{ row_number: number, trade_date: string, ticker: string, side: string,
+ *   no_of_shares: number, price: number, currency: string | null }} Trade
  */
+
+/**
+ * A plain table of trades, in the order the API sends them (by date).
+ *
+ * @param {{ trades: Trade[], label: string, currency: string,
+ *   details: Record<string, Details> }} props
+ */
+function TradeTable({ trades, label, currency, details }) {
+  return (
+    <table className="screener-table import-table" aria-label={label}>
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">Holding</th>
+          <th scope="col">Type</th>
+          <th scope="col">Side</th>
+          <th scope="col" className="num">
+            Shares
+          </th>
+          <th scope="col" className="num">
+            Price
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {trades.map((trade) => (
+          <tr key={trade.row_number}>
+            <td>{trade.trade_date}</td>
+            <td>
+              <span className="instrument-name">
+                <InstrumentIcon
+                  url={details[trade.ticker]?.icon}
+                  symbol={trade.ticker}
+                  type={details[trade.ticker]?.type}
+                />
+                <strong>{trade.ticker}</strong>
+                {details[trade.ticker]?.name && (
+                  <span className="muted">{details[trade.ticker].name}</span>
+                )}
+              </span>
+            </td>
+            <td>
+              <TypeBadge type={details[trade.ticker]?.type} />
+            </td>
+            <td>
+              <span className="chip">{trade.side === 'SELL' ? 'Sell' : 'Buy'}</span>
+            </td>
+            <td className="num">{trade.no_of_shares}</td>
+            <td className="num">{formatPrice(trade.price, trade.currency || currency)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 const STATUS = /** @type {const} */ ([
   ['all', 'All positions'],
@@ -89,7 +146,8 @@ function Accordion({ id, title, count, open, onToggle, children }) {
 export function ImportReview({ user }) {
   const { state } = useLocation();
   const navigate = useNavigate();
-  const preview = /** @type {{ import_id: string, positions: Position[], invalid_rows: InvalidRow[] } | undefined} */ (
+  const preview = /** @type {{ import_id: string, kind?: string, positions: Position[],
+   *   trades?: Trade[], duplicates?: Trade[], invalid_rows: InvalidRow[] } | undefined} */ (
     state?.preview
   );
   const [chosen, setChosen] = useState(
@@ -102,17 +160,25 @@ export function ImportReview({ user }) {
   const [errorSort, setErrorSort] = useState({ key: 'row', ascending: true });
   const [readyOpen, setReadyOpen] = useState(true);
   const [leftOutOpen, setLeftOutOpen] = useState(true);
+  const [tradesOpen, setTradesOpen] = useState(false);
+  const [duplicatesOpen, setDuplicatesOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const positions = useMemo(() => preview?.positions ?? [], [preview]);
   const invalid = preview?.invalid_rows ?? [];
+  const trades = useMemo(() => preview?.trades ?? [], [preview]);
+  const duplicates = useMemo(() => preview?.duplicates ?? [], [preview]);
+  const isTrades = preview?.kind === 'trades';
   const [details, setDetails] = useState(/** @type {Record<string, Details>} */ ({}));
 
   // The file only has tickers, so look up each one's name, type and icon; a miss leaves it bare.
   useEffect(() => {
     let current = true;
-    for (const { ticker } of positions) {
+    const tickers = new Set(
+      [...positions, ...trades, ...duplicates].map((item) => item.ticker),
+    );
+    for (const ticker of tickers) {
       Promise.allSettled([getInstrument(ticker), getStats(ticker)]).then(([found, stats]) => {
         if (!current) return;
         const info = found.status === 'fulfilled' ? found.value : {};
@@ -130,7 +196,7 @@ export function ImportReview({ user }) {
     return () => {
       current = false;
     };
-  }, [positions]);
+  }, [positions, trades, duplicates]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -222,7 +288,10 @@ export function ImportReview({ user }) {
           </h2>
           <h1 className="page-title">Review your import</h1>
           <p className="muted">
-            {accountName ? `Into ${accountName}. ` : ''}Tick the positions to bring in, then import.
+            {accountName ? `Into ${accountName}. ` : ''}
+            {isTrades
+              ? 'Your trades are replayed in date order; the shares and average price below are what each holding ends with. Tick the holdings to bring in, then import.'
+              : 'Tick the positions to bring in, then import.'}
           </p>
         </div>
         <button
@@ -356,6 +425,48 @@ export function ImportReview({ user }) {
           </table>
         )}
       </Accordion>
+
+      {isTrades && (
+        <Accordion
+          id="import-trades"
+          title="Trades to add"
+          count={trades.length}
+          open={tradesOpen}
+          onToggle={() => setTradesOpen((open) => !open)}
+        >
+          {trades.length === 0 ? (
+            <p className="muted">No new trades.</p>
+          ) : (
+            <TradeTable
+              trades={trades}
+              label="Trades to add"
+              currency={defaultCurrency}
+              details={details}
+            />
+          )}
+        </Accordion>
+      )}
+
+      {isTrades && (
+        <Accordion
+          id="import-duplicates"
+          title="Already imported"
+          count={duplicates.length}
+          open={duplicatesOpen}
+          onToggle={() => setDuplicatesOpen((open) => !open)}
+        >
+          {duplicates.length === 0 ? (
+            <p className="muted">No trades were already imported.</p>
+          ) : (
+            <TradeTable
+              trades={duplicates}
+              label="Already imported"
+              currency={defaultCurrency}
+              details={details}
+            />
+          )}
+        </Accordion>
+      )}
 
       <Accordion
         id="import-left-out"

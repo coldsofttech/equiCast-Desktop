@@ -15,6 +15,7 @@ from equicast.db.models import (
     PieTable,
     RecoveryAnswerTable,
     ScopeRuleTable,
+    TransactionTable,
     UserTable,
 )
 
@@ -29,6 +30,7 @@ TABLES = {
     "pies": PieTable,
     "recovery_answers": RecoveryAnswerTable,
     "scope_rules": ScopeRuleTable,
+    "transactions": TransactionTable,
     "users": UserTable,
 }
 

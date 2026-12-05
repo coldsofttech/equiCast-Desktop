@@ -77,6 +77,7 @@ if TYPE_CHECKING:
         ImportPositionResponse,
         ImportPreviewRequest,
         ImportPreviewResponse,
+        ImportTradeResponse,
     )
     from equicast_api.schemas.v1.users.accounts.pies import (
         PieAllocation,
@@ -182,6 +183,7 @@ _EXPORTS = {
         "ImportPositionResponse",
         "ImportPreviewRequest",
         "ImportPreviewResponse",
+        "ImportTradeResponse",
     ),
     "equicast_api.schemas.v1.users.accounts.pies": (
         "PieAllocation",
@@ -233,6 +235,7 @@ __all__ = [
     "ImportPositionResponse",
     "ImportPreviewRequest",
     "ImportPreviewResponse",
+    "ImportTradeResponse",
     "IncomeTaxBandResponse",
     "InstrumentDetailsResponse",
     "InstrumentResponse",

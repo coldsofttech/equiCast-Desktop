@@ -130,3 +130,44 @@ def test_an_unusable_file_is_unprocessable(
     client: TestClient, ids: tuple[int, int], body: dict[str, str]
 ) -> None:
     assert client.post(preview_url(ids), json=body).status_code == 422
+
+
+TRADES = (
+    "date,ticker,type,no_of_shares,price_native,external_id\n"
+    "2024-01-01,AAPL,BUY,10,100,a\n"
+    "2024-02-01,AAPL,SELL,4,150,b\n"
+    "2024-03-01,MSFT,SELL,1,50,c\n"
+)
+OVERLAP = (
+    "date,ticker,type,no_of_shares,price_native,external_id\n"
+    "2024-02-01,AAPL,SELL,4,150,b\n"
+    "2024-04-01,AAPL,BUY,4,200,d\n"
+)
+
+
+def test_a_trades_file_is_detected_and_replayed(client: TestClient, ids: tuple[int, int]) -> None:
+    response = client.post(preview_url(ids), json={"source": "auto", "content": TRADES})
+
+    body = response.json()
+    assert (body["source"], body["kind"]) == ("trades", "trades")
+    assert [t["trade_date"] for t in body["trades"]] == ["2024-01-01", "2024-02-01"]
+    assert [(r["row_number"], r["ticker"]) for r in body["invalid_rows"]] == [(4, "MSFT")]
+    assert holdings(client, ids) == {}
+
+    committed = client.post(commit_url(ids, body["import_id"]), json={}).json()
+    assert committed["trades_added"] == 2
+    assert holdings(client, ids) == {"AAPL": (6, 100)}
+
+
+def test_overlapping_trade_files_skip_what_is_already_there(
+    client: TestClient, ids: tuple[int, int]
+) -> None:
+    first = client.post(preview_url(ids), json={"source": "trades", "content": TRADES}).json()
+    client.post(commit_url(ids, first["import_id"]), json={})
+
+    second = client.post(preview_url(ids), json={"source": "trades", "content": OVERLAP}).json()
+    assert len(second["duplicates"]) == 1
+    committed = client.post(commit_url(ids, second["import_id"]), json={}).json()
+
+    assert (committed["trades_added"], committed["duplicates_skipped"]) == (1, 1)
+    assert holdings(client, ids)["AAPL"][0] == 10

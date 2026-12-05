@@ -9,8 +9,11 @@ from pydantic import BaseModel, Field
 class ImportPreviewRequest(BaseModel):
     source: str = Field(
         max_length=40,
-        description="How to read the file; `average_price` is a CSV of ticker, shares and price.",
-        examples=["average_price"],
+        description=(
+            "How to read the file: `average_price` is a CSV of ticker, shares and price, `trades` "
+            "is a CSV of dated BUY and SELL rows, and `auto` picks one from the header."
+        ),
+        examples=["auto"],
     )
     content: str = Field(
         max_length=MAX_FILE_BYTES,
@@ -42,12 +45,41 @@ class ImportInvalidRowResponse(BaseModel):
     reason: str
 
 
+class ImportTradeResponse(BaseModel):
+    row_number: int
+    trade_date: str = Field(description="YYYY-MM-DD.")
+    ticker: str
+    side: str = Field(description="`BUY` or `SELL`.")
+    no_of_shares: float
+    price: float = Field(description="Price in the instrument's currency.")
+    currency: str | None = None
+    fx_rate: float | None = None
+    sdrt: float | None = None
+    fx_fee: float | None = None
+
+
 class ImportPreviewResponse(BaseModel):
     import_id: str = Field(description="Pass to commit; valid for 15 minutes.")
-    source: str
+    source: str = Field(description="How the file was read: `average_price` or `trades`.")
+    kind: str = Field(description="`positions` for an average-price file, `trades` for trades.")
     positions: list[ImportPositionResponse]
-    invalid_rows: list[ImportInvalidRowResponse]
+    trades: list[ImportTradeResponse] = Field(
+        description="Trades that would be added, in date order; empty for an average-price file."
+    )
+    duplicates: list[ImportTradeResponse] = Field(
+        description="Trades already imported (or repeated in the file), which are skipped."
+    )
+    invalid_rows: list[ImportInvalidRowResponse] = Field(
+        description="Rows that cannot be used, including a sell larger than the quantity held."
+    )
 
 
 class ImportCommitResponse(BaseModel):
     positions: list[ImportPositionResponse]
+    trades_added: int = Field(
+        default=0, description="Trades recorded; 0 for an average-price file."
+    )
+    duplicates_skipped: int = Field(default=0, description="Trades already imported, left out.")
+    rejected: list[ImportInvalidRowResponse] = Field(
+        default_factory=list, description="Sells left out because they exceeded the quantity held."
+    )

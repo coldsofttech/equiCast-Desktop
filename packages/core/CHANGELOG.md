@@ -6,6 +6,7 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- Importing dated buys and sells from a CSV, replayed by date into a new transactions ledger that spots trades already imported.
 - Importing positions from a CSV into an account, extending what is already held and refusing a file that was imported before.
 - The core library behind equiCast, which never prints or exits so any front end can reuse it.
 - Sign-in with a local user database, with each user's data kept on their own computer.

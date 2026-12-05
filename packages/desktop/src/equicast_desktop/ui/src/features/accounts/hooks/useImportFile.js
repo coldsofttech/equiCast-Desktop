@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { previewImport } from '../../../api/accounts/index.js';
 
-const SOURCE = 'average_price';
+// The header tells a trades file (date, type) from a positions file.
+const SOURCE = 'auto';
 
 /**
  * Pick a CSV for an account, parse it, and open the review page.

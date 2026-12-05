@@ -3,6 +3,8 @@ import { listAccounts } from '../../../../api/accounts/index.js';
 import { useImportFile } from '../../../accounts/hooks/useImportFile.js';
 
 const TEMPLATE = 'ticker,no_of_shares,average_price\nAAPL,10,150.25\nVOD.L,500,72.5\n';
+const TRADES_TEMPLATE =
+  'date,ticker,type,no_of_shares,price_native,external_id\n2024-01-15,AAPL,BUY,10,150.25,a1\n2024-03-02,AAPL,SELL,4,172.1,a2\n';
 
 /**
  * Pick an account and a CSV, then hand the parsed preview to the review page.
@@ -46,6 +48,19 @@ export function ImportCard({ user }) {
               download="equicast-import-template.csv"
             >
               Download a template
+            </a>
+          </p>
+          <p className="muted">
+            Or import individual trades with <code>date</code>, <code>ticker</code>,{' '}
+            <code>type</code> (BUY or SELL), <code>no_of_shares</code> and{' '}
+            <code>price_native</code>; they are replayed in date order and trades you already
+            imported are skipped.{' '}
+            <a
+              className="profile-link"
+              href={`data:text/csv;charset=utf-8,${encodeURIComponent(TRADES_TEMPLATE)}`}
+              download="equicast-trades-template.csv"
+            >
+              Download a trades template
             </a>
           </p>
           <label>
