@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- The import review updates its positions and trades as soon as you correct a ticker's symbol, instead of only when you import.
 - The transaction type in Settings cannot be changed while any of your accounts or pies holds shares.
 - A file of positions can no longer be imported when your transaction type is per transaction, and a trades file says in the review when it is folded into an average.
 - Trading 212 history also imports into accounts that keep every transaction, one entry per trade, without repeating trades you already imported.

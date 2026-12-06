@@ -6,6 +6,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- The import review refreshes its positions and trades after a symbol is corrected, keeps your ticks, and ticks a position that newly appears.
 - The import review shows a note when trades will be folded into an average cost.
 - Moving a holding into or out of a pie now picks it from a search-style list and lets you enter either a percentage or a number of shares; quantities read "2 shares".
 - Confirming an account deletion in a search-style popup instead of a side panel.

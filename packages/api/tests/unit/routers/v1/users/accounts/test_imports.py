@@ -303,3 +303,37 @@ def test_a_trades_file_in_a_per_transaction_account_has_no_note(
     body = client.post(preview_url(ids), json={"source": "trades", "content": TRADES}).json()
 
     assert body["notes"] == []
+
+
+# --- remap --------------------------------------------------------------------------------------
+
+
+def remap_url(ids: tuple[int, int], import_id: str) -> str:
+    return f"/api/v1/users/{ids[0]}/imports/{import_id}/remap"
+
+
+def test_remap_previews_again_with_the_chosen_symbols_and_saves_nothing(
+    client: TestClient, ids: tuple[int, int]
+) -> None:
+    body = t212(client, ids, T212.replace("GBX", "CHF")).json()
+    assert [i["symbol"] for i in body["instruments"]] == [None, "AAPL"]
+
+    response = client.post(
+        remap_url(ids, body["import_id"]), json={"mappings": {"VUSA": "vusa.sw"}}
+    )
+
+    assert response.status_code == 200
+    again = response.json()
+    assert again["import_id"] == body["import_id"]
+    assert [i["symbol"] for i in again["instruments"]] == ["VUSA.SW", "AAPL"]
+    assert [t["ticker"] for t in again["trades"]] == ["VUSA.SW", "AAPL"]
+    assert holdings(client, ids) == {}
+    assert client.get(f"/api/v1/users/{ids[0]}/ticker-mappings").json() == []
+
+
+def test_remap_errors(client: TestClient, ids: tuple[int, int]) -> None:
+    body = t212(client, ids).json()
+
+    assert client.post(remap_url(ids, "nope"), json={}).status_code == 404
+    bad = client.post(remap_url(ids, body["import_id"]), json={"mappings": {"NOPE": "X"}})
+    assert bad.status_code == 422

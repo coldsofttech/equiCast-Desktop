@@ -136,6 +136,19 @@ export const previewImport = (userId, accountId, file) =>
   });
 
 /**
+ * Work a previewed import out again with the symbols chosen so far; nothing is saved.
+ *
+ * @param {number} userId
+ * @param {string} importId
+ * @param {Record<string, string>} mappings Every symbol chosen, by the ticker as the file gives it.
+ */
+export const remapImport = (userId, importId, mappings) =>
+  request(`/users/${userId}/imports/${importId}/remap`, {
+    method: 'POST',
+    body: JSON.stringify({ mappings }),
+  });
+
+/**
  * Write a previewed import: every instrument with a symbol, or only the chosen ones.
  *
  * `mappings` sets the symbol of a ticker as the file gives it, ahead of the suggestion; the

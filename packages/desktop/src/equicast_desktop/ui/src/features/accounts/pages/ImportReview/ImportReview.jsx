@@ -2,7 +2,7 @@ import './ImportReview.css';
 import { useEffect, useMemo, useState } from 'react';
 import { BsSearch } from 'react-icons/bs';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { commitImport } from '../../../../api/accounts/index.js';
+import { commitImport, remapImport } from '../../../../api/accounts/index.js';
 import { getInstrument, getStats } from '../../../../api/instruments/instruments.js';
 import { formatPrice } from '../../../../utils/format.js';
 import {
@@ -218,11 +218,15 @@ function Accordion({ id, title, count, open, onToggle, children }) {
 export function ImportReview({ user }) {
   const { state } = useLocation();
   const navigate = useNavigate();
-  const preview =
-    /** @type {{ import_id: string, source?: string, kind?: string,
-     *   positions: Position[], trades?: Trade[], duplicates?: Trade[], invalid_rows: InvalidRow[],
-     *   instruments?: Instrument[], skipped?: Record<string, number>,
-     *   corporate_actions?: CorporateAction[], notes?: string[] } | undefined} */ (state?.preview);
+  /** @typedef {{ import_id: string, source?: string, kind?: string,
+   *   positions: Position[], trades?: Trade[], duplicates?: Trade[], invalid_rows: InvalidRow[],
+   *   instruments?: Instrument[], skipped?: Record<string, number>,
+   *   corporate_actions?: CorporateAction[], notes?: string[] }} Preview */
+  const first = /** @type {Preview | undefined} */ (state?.preview);
+  // What the server last worked out: the first preview, then again after each symbol change.
+  const [preview, setPreview] = useState(first);
+  // The edits that preview already reflects, as JSON, so a change is only sent once.
+  const [applied, setApplied] = useState('{}');
   // The symbol typed for a file ticker; a ticker left out keeps the one the preview suggested.
   const [symbols, setSymbols] = useState(/** @type {Record<string, string>} */ ({}));
   const [instrumentsOpen, setInstrumentsOpen] = useState(true);
@@ -241,6 +245,16 @@ export function ImportReview({ user }) {
   const [duplicatesOpen, setDuplicatesOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const suggested = first?.instruments ?? [];
+  // Symbols the user typed that differ from the suggestion, by the ticker as the file gives it.
+  /** @type {Record<string, string>} */
+  const edits = {};
+  for (const item of suggested) {
+    const typed = (symbols[item.source_ticker] ?? '').trim().toUpperCase();
+    if (typed && typed !== (item.symbol ?? '').toUpperCase()) edits[item.source_ticker] = typed;
+  }
+  const editsKey = JSON.stringify(edits);
+  const updating = editsKey !== applied;
 
   const positions = useMemo(() => preview?.positions ?? [], [preview]);
   const invalid = preview?.invalid_rows ?? [];
@@ -254,6 +268,36 @@ export function ImportReview({ user }) {
   // A file of market symbols needs no mapping, so the table only appears when there is something
   // to check: a broker's tickers, or a symbol that was saved or chosen.
   const mapped = preview?.source === 'trading212' || instruments.some((i) => i.match !== 'ticker');
+  // Work the preview out again shortly after the last symbol change, so the positions and trades
+  // follow the symbols. A position that newly appears is ticked; the others keep their state.
+  useEffect(() => {
+    if (editsKey === applied || !first) return undefined;
+    let current = true;
+    const timer = setTimeout(() => {
+      remapImport(user.id, first.import_id, JSON.parse(editsKey))
+        .then((next) => {
+          if (!current) return;
+          const before = new Set(positions.map((item) => item.ticker));
+          const after = new Set(next.positions.map((item) => item.ticker));
+          setChosen((known) => {
+            const kept = [...known].filter((ticker) => after.has(ticker));
+            const added = [...after].filter((ticker) => !before.has(ticker));
+            return new Set([...kept, ...added]);
+          });
+          setPreview(next);
+          setApplied(editsKey);
+          setError('');
+        })
+        .catch((err) => {
+          if (current) setError(err instanceof Error ? err.message : String(err));
+        });
+    }, 400);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [editsKey, applied, first, positions, user.id]);
+
   const [details, setDetails] = useState(/** @type {Record<string, Details>} */ ({}));
 
   // The file only has tickers, so look up each one's name, type and icon; a miss leaves it bare.
@@ -350,32 +394,12 @@ export function ImportReview({ user }) {
     });
   }
 
-  // Symbols the user typed that differ from the suggestion, by the ticker as the file gives it.
-  /** @type {Record<string, string>} */
-  const edits = {};
-  for (const item of instruments) {
-    const typed = (symbols[item.source_ticker] ?? '').trim().toUpperCase();
-    if (typed && typed !== (item.symbol ?? '').toUpperCase()) edits[item.source_ticker] = typed;
-  }
-  // An instrument with no symbol joins the import once the user gives it one.
-  const added = instruments.filter((item) => !item.symbol && edits[item.source_ticker]);
-
   async function submit() {
     setError('');
     setBusy(true);
     try {
       const all = chosen.size === positions.length;
-      // A ticked position keeps its place under the symbol it was changed to.
-      const renamed = new Map(
-        instruments
-          .filter((item) => item.symbol && edits[item.source_ticker])
-          .map((item) => [item.symbol, edits[item.source_ticker]]),
-      );
-      const tickers = [
-        ...[...chosen].map((ticker) => renamed.get(ticker) ?? ticker),
-        ...added.map((item) => edits[item.source_ticker]),
-      ];
-      await commitImport(user.id, preview?.import_id, all ? null : tickers, edits);
+      await commitImport(user.id, preview?.import_id, all ? null : [...chosen], edits);
       // Replace the review in history so Back from the account does not return to a used import.
       navigate(`/accounts/${state.accountId}`, { replace: true });
     } catch (err) {
@@ -406,11 +430,10 @@ export function ImportReview({ user }) {
         <button
           type="button"
           className="login-submit profile-save"
-          disabled={busy || chosen.size + added.length === 0}
+          disabled={busy || updating || chosen.size === 0}
           onClick={submit}
         >
-          Import {chosen.size + added.length}{' '}
-          {chosen.size + added.length === 1 ? 'position' : 'positions'}
+          Import {chosen.size} {chosen.size === 1 ? 'position' : 'positions'}
         </button>
       </div>
       {error && (

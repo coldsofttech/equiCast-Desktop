@@ -6,7 +6,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ImportReview } from './ImportReview.jsx';
 
-const accounts = vi.hoisted(() => ({ commitImport: vi.fn() }));
+const accounts = vi.hoisted(() => ({ commitImport: vi.fn(), remapImport: vi.fn() }));
 vi.mock('../../../../api/accounts/index.js', () => accounts);
 const instruments = vi.hoisted(() => ({
   getInstrument: vi.fn(),
@@ -132,21 +132,31 @@ describe('ImportReview with a Trading 212 file', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('imports an unmatched instrument once it has a symbol', async () => {
+  it('works the preview out again once a symbol is chosen, then imports it', async () => {
     renderReview(t212);
     instruments.searchMarket.mockResolvedValue(found);
+    accounts.remapImport.mockResolvedValue({
+      ...t212,
+      positions: [t212.positions[0], { ...t212.positions[0], ticker: 'VUSA.AS' }],
+      instruments: [
+        instrument('AAPL', 'AAPL', 'isin'),
+        instrument('VUSA', 'VUSA.AS', 'manual', { isin: 'IE00B3XXRP09' }),
+      ],
+    });
     const user = userEvent.setup();
-    const button = await screen.findByRole('button', { name: 'Import 1 position' });
+    await screen.findByRole('button', { name: 'Import 1 position' });
 
     await user.type(screen.getByRole('textbox', { name: 'Symbol for VUSA' }), '{Enter}');
     await user.click(await screen.findByRole('button', { name: /VUSA\.AS/ }));
-    expect(screen.getByRole('button', { name: 'Import 2 positions' })).toBe(button);
+    const button = await screen.findByRole('button', { name: 'Import 2 positions' });
+    expect(accounts.remapImport).toHaveBeenCalledWith(1, 'abc', { VUSA: 'VUSA.AS' });
+    expect(screen.getByRole('checkbox', { name: 'Import VUSA.AS' })).toBeChecked();
     await user.click(button);
 
     expect(accounts.commitImport).toHaveBeenCalledWith(1, 'abc', null, { VUSA: 'VUSA.AS' });
   });
 
-  it('sends only the ticked symbols when one was changed', async () => {
+  it('keeps the ticks when a symbol changes and sends only the ticked symbols', async () => {
     renderReview({
       ...t212,
       positions: [
@@ -155,15 +165,45 @@ describe('ImportReview with a Trading 212 file', () => {
       ],
       instruments: [instrument('AAPL', 'AAPL', 'saved'), instrument('MSFT', 'MSFT', 'ticker')],
     });
+    accounts.remapImport.mockResolvedValue({
+      ...t212,
+      positions: [
+        { ...t212.positions[0], ticker: 'AAPL.MX' },
+        { ...t212.positions[0], ticker: 'MSFT' },
+      ],
+      instruments: [instrument('AAPL', 'AAPL.MX', 'manual'), instrument('MSFT', 'MSFT', 'ticker')],
+    });
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('checkbox', { name: 'Import MSFT' }));
     const symbol = screen.getByRole('textbox', { name: 'Symbol for AAPL' });
     await user.clear(symbol);
     await user.type(symbol, 'aapl.mx');
+    await screen.findByRole('checkbox', { name: 'Import AAPL.MX' });
     await user.click(screen.getByRole('button', { name: 'Import 1 position' }));
 
+    expect(screen.queryByRole('checkbox', { name: 'Import AAPL' })).not.toBeInTheDocument();
     expect(accounts.commitImport).toHaveBeenCalledWith(1, 'abc', ['AAPL.MX'], { AAPL: 'AAPL.MX' });
+  });
+
+  it('cannot import while a symbol change is still being worked out', async () => {
+    renderReview(t212);
+    accounts.remapImport.mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByRole('textbox', { name: 'Symbol for VUSA' }), 'vusa.l');
+
+    expect(screen.getByRole('button', { name: 'Import 1 position' })).toBeDisabled();
+  });
+
+  it('shows a symbol that cannot be applied', async () => {
+    renderReview(t212);
+    accounts.remapImport.mockRejectedValue(new Error('symbol must be at most 20 characters'));
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByRole('textbox', { name: 'Symbol for VUSA' }), 'x');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('at most 20');
   });
 
   it('finds matches in the market', async () => {

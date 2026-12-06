@@ -6,6 +6,7 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- A previewed import can be worked out again with the symbols the user has chosen, without saving anything.
 - Changing the transaction type is refused while any of the user's accounts, or a pie in one, holds shares.
 - A file of positions is refused when the user's transaction type is per transaction, and a trades preview notes when trades are folded into an average cost.
 - Moving a holding into or out of a pie accepts a percentage with up to 8 decimals, so fractional share counts move exactly.

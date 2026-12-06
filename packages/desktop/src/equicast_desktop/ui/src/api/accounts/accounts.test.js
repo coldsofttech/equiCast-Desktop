@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { request } from '../core/api.js';
 import {
+  commitImport,
   createAccount,
   createHolding,
   createPie,
@@ -8,6 +9,7 @@ import {
   listAccounts,
   listHoldings,
   listPies,
+  remapImport,
   removeAccount,
   updateAccount,
 } from './accounts.js';
@@ -72,5 +74,32 @@ describe('accounts API', () => {
   it.each(cases)('%s', async (_name, call, path, options) => {
     await call();
     expect(request).toHaveBeenCalledWith(...(options ? [path, options] : [path]));
+  });
+});
+
+describe('import calls', () => {
+  beforeEach(() => vi.mocked(request).mockClear());
+
+  it('works a preview out again with the chosen symbols', async () => {
+    await remapImport(1, 'abc', { VUSA: 'VUSA.L' });
+
+    expect(request).toHaveBeenCalledWith('/users/1/imports/abc/remap', {
+      method: 'POST',
+      body: JSON.stringify({ mappings: { VUSA: 'VUSA.L' } }),
+    });
+  });
+
+  it('commits with the tickers and the chosen symbols', async () => {
+    await commitImport(1, 'abc', ['AAPL'], { VUSA: 'VUSA.L' });
+    await commitImport(1, 'abc', null);
+
+    expect(request).toHaveBeenNthCalledWith(1, '/users/1/imports/abc/commit', {
+      method: 'POST',
+      body: JSON.stringify({ tickers: ['AAPL'], mappings: { VUSA: 'VUSA.L' } }),
+    });
+    expect(request).toHaveBeenNthCalledWith(2, '/users/1/imports/abc/commit', {
+      method: 'POST',
+      body: JSON.stringify({ tickers: null, mappings: {} }),
+    });
   });
 });

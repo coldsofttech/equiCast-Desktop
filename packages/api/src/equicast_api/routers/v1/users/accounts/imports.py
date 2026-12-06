@@ -19,6 +19,7 @@ from equicast_api.schemas.v1 import (
     ImportPositionResponse,
     ImportPreviewRequest,
     ImportPreviewResponse,
+    ImportRemap,
     ImportTradeResponse,
 )
 
@@ -26,6 +27,7 @@ if TYPE_CHECKING:
     from equicast.imports import (
         CorporateAction,
         ImportInstrument,
+        ImportPreview,
         InvalidRow,
         PlannedPosition,
         TradeRow,
@@ -149,6 +151,10 @@ def preview_import(
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    return _preview_response(preview)
+
+
+def _preview_response(preview: ImportPreview) -> ImportPreviewResponse:
     return ImportPreviewResponse(
         import_id=preview.import_id,
         source=preview.source,
@@ -162,6 +168,36 @@ def preview_import(
         corporate_actions=[_corporate_action(action) for action in preview.corporate_actions],
         notes=preview.notes,
     )
+
+
+@router.post(
+    "/imports/{import_id}/remap",
+    summary="Preview an import again with other symbols",
+    responses={
+        status.HTTP_404_NOT_FOUND: {"description": "No such import, or it has expired."},
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "description": "A ticker is not in the file, or a symbol is invalid."
+        },
+    },
+)
+def remap_import(
+    user_id: UserId, import_id: ImportId, body: ImportRemap, imports: Imports
+) -> ImportPreviewResponse:
+    """Work a previewed import out again with the symbols chosen so far. Nothing is saved.
+
+    Send every symbol chosen, by the ticker as the file gives it; they apply over the suggestions
+    of the first preview. The response is a preview with the same `import_id`, so the positions
+    and trades match what a commit with the same `mappings` would write.
+    """
+    from equicast import UnknownImportError
+
+    try:
+        preview = imports.remap(user_id, import_id, body.mappings)
+    except UnknownImportError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    return _preview_response(preview)
 
 
 @router.post(

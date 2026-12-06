@@ -342,6 +342,9 @@ class _Pending:
     row_count: int
     rows: Sequence[AveragePriceRow | TradeRow]
     instruments: list[ImportInstrument]
+    invalid: list[InvalidRow]
+    skipped: dict[str, int]
+    corporate_actions: list[CorporateAction]
     expires: float
 
 
@@ -439,11 +442,11 @@ class ImportStore:
                 rows.append(row)
 
         instruments = self._resolve(user_id, source, rows, search)
-        mapped = _with_symbols(rows, instruments)
         now = time.monotonic()
         self._pending = {key: p for key, p in self._pending.items() if p.expires > now}
         import_id = uuid.uuid4().hex
-        self._pending[import_id] = _Pending(
+        in_file = {row.ticker.upper() for row in rows}
+        pending = _Pending(
             user_id,
             account_id,
             source,
@@ -451,41 +454,76 @@ class ImportStore:
             len(rows),
             rows,
             instruments,
+            invalid,
+            result.skipped,
+            [a for a in result.corporate_actions if a.ticker.upper() in in_file],
             now + PREVIEW_SECONDS,
         )
-        in_file = {row.ticker.upper() for row in rows}
-        warnings = [a for a in result.corporate_actions if a.ticker.upper() in in_file]
-        if provider.kind == "trades":
-            plan = self._plan_trades(user_id, account_id, mapped)
+        self._pending[import_id] = pending
+        return self._preview_of(import_id, pending, instruments)
+
+    def remap(self, user_id: int, import_id: str, mappings: Mapping[str, str]) -> ImportPreview:
+        """Work out a previewed import again with the symbols the user chose, saving nothing.
+
+        ``mappings`` is every symbol chosen so far, by the ticker as the file gives it; they apply
+        over the suggestions the preview made, and the import keeps its id and its expiry.
+
+        Raises:
+            UnknownImportError: If the preview does not exist, has expired or is another user's.
+            ValidationError: If a ticker is not in the file or a symbol is invalid.
+        """
+        pending = self._live(user_id, import_id)
+        return self._preview_of(import_id, pending, self._override(pending.instruments, mappings))
+
+    def _live(self, user_id: int, import_id: str) -> _Pending:
+        import time
+
+        from equicast.errors import UnknownImportError
+
+        pending = self._pending.get(import_id)
+        if pending is not None and pending.expires <= time.monotonic():
+            del self._pending[import_id]
+            pending = None
+        if pending is None or pending.user_id != user_id:
+            raise UnknownImportError("import not found or expired")
+        return pending
+
+    def _preview_of(
+        self, import_id: str, pending: _Pending, instruments: list[ImportInstrument]
+    ) -> ImportPreview:
+        mapped = _with_symbols(pending.rows, instruments)
+        invalid = list(pending.invalid)
+        if PROVIDERS[pending.source].kind == "trades":
+            plan = self._plan_trades(pending.user_id, pending.account_id, mapped)
             invalid += plan.rejected
             invalid.sort(key=lambda row: row.row_number)
             return ImportPreview(
                 import_id,
-                account_id,
-                source,
+                pending.account_id,
+                pending.source,
                 plan.positions,
                 invalid,
                 "trades",
                 plan.trades,
                 plan.duplicates,
                 instruments,
-                result.skipped,
-                warnings,
-                [] if per_transaction else [AVERAGE_COST_NOTE],
+                pending.skipped,
+                pending.corporate_actions,
+                [] if self._per_transaction(pending.user_id) else [AVERAGE_COST_NOTE],
             )
         invalid.sort(key=lambda row: row.row_number)
         return ImportPreview(
             import_id,
-            account_id,
-            source,
+            pending.account_id,
+            pending.source,
             plan_average_positions(
                 [row for row in mapped if isinstance(row, AveragePriceRow)],
-                self._held(account_id),
+                self._held(pending.account_id),
             ),
             invalid,
             instruments=instruments,
-            skipped=result.skipped,
-            corporate_actions=warnings,
+            skipped=pending.skipped,
+            corporate_actions=pending.corporate_actions,
         )
 
     def commit(
@@ -516,17 +554,7 @@ class ImportStore:
             ValidationError: If a chosen ticker is not in the file, or a symbol is invalid.
             DuplicateImportError: If the file was already imported into the account.
         """
-        import time
-
-        from equicast.errors import UnknownImportError
-
-        pending = self._pending.get(import_id)
-        if pending is not None and pending.expires <= time.monotonic():
-            del self._pending[import_id]
-            pending = None
-        if pending is None or pending.user_id != user_id:
-            raise UnknownImportError("import not found or expired")
-
+        pending = self._live(user_id, import_id)
         if PROVIDERS[pending.source].kind == "positions" and self._per_transaction(user_id):
             raise ValidationError(POSITIONS_REFUSED)
         instruments = self._override(pending.instruments, mappings or {})

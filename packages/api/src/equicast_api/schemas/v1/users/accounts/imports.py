@@ -45,6 +45,20 @@ class ImportCommit(BaseModel):
     )
 
 
+class ImportRemap(BaseModel):
+    mappings: dict[Annotated[str, Field(max_length=40)], Annotated[str, Field(max_length=20)]] = (
+        Field(
+            default_factory=dict,
+            max_length=5000,
+            description=(
+                "Every symbol chosen so far, by the ticker as the file gives it. They apply over "
+                "the suggestions the first preview made."
+            ),
+            examples=[{"VUSA": "VUSA.L"}],
+        )
+    )
+
+
 class ImportPositionResponse(BaseModel):
     ticker: str
     add_quantity: float = Field(description="Shares in the file.")

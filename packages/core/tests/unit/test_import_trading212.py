@@ -228,3 +228,67 @@ def test_a_generic_file_that_is_not_remapped_saves_nothing(world: World) -> None
     )
 
     assert world.mapper.mappings(world.alice) == []
+
+
+def _unmatched(world: World) -> tuple[str, bytes]:
+    csv = Y2023.decode().replace(",GBX,", ",CHF,").encode()
+    return world.imports.preview(world.alice, world.isa, "trading212", csv).import_id, csv
+
+
+def test_remap_works_the_preview_out_again_with_the_chosen_symbols(world: World) -> None:
+    import_id, _ = _unmatched(world)
+
+    again = world.imports.remap(world.alice, import_id, {"vusa": "vusa.sw"})
+
+    assert again.import_id == import_id
+    assert {i.source_ticker: (i.symbol, i.match) for i in again.instruments} == {
+        "AAPL": ("AAPL", "ticker"),
+        "VUSA": ("VUSA.SW", "manual"),
+    }
+    assert [t.ticker for t in again.trades] == ["AAPL", "VUSA.SW", "AAPL"]
+    assert {p.ticker for p in again.positions} == {"AAPL", "VUSA.SW"}
+    assert world.held() == {}
+    assert world.mapper.mappings(world.alice) == []
+
+
+def test_remap_starts_from_the_suggestions_each_time_and_then_commit_agrees(
+    world: World,
+) -> None:
+    import_id, _ = _unmatched(world)
+    world.imports.remap(world.alice, import_id, {"VUSA": "VUSA.SW"})
+
+    back = world.imports.remap(world.alice, import_id, {})
+    assert [i.symbol for i in back.instruments if i.source_ticker == "VUSA"] == [None]
+
+    world.imports.remap(world.alice, import_id, {"VUSA": "VUSA.SW"})
+    world.imports.commit(world.alice, import_id, mappings={"VUSA": "VUSA.SW"})
+    assert set(world.held()) == {"AAPL", "VUSA.SW"}
+
+
+def test_remap_refuses_an_unknown_import_another_user_or_a_bad_mapping(world: World) -> None:
+    from equicast import UnknownImportError
+
+    import_id, _ = _unmatched(world)
+    bob = UserStore(world.path).register("bob", "correct horse").id
+
+    with pytest.raises(UnknownImportError):
+        world.imports.remap(world.alice, "nope", {})
+    with pytest.raises(UnknownImportError):
+        world.imports.remap(bob, import_id, {})
+    with pytest.raises(ValidationError, match="not in the file"):
+        world.imports.remap(world.alice, import_id, {"NOPE": "X"})
+    with pytest.raises(ValidationError):
+        world.imports.remap(world.alice, import_id, {"VUSA": " "})
+
+
+def test_remap_keeps_what_the_preview_reported(world: World) -> None:
+    import_id, csv = _unmatched(world)
+    first = world.imports.preview(
+        world.alice, world.isa, "trading212", csv.replace(b"2023-01-05", b"2023-01-06")
+    )
+
+    again = world.imports.remap(world.alice, first.import_id, {})
+
+    assert again.skipped == first.skipped
+    assert [r.row_number for r in again.invalid_rows] == [r.row_number for r in first.invalid_rows]
+    assert import_id != first.import_id

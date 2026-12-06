@@ -6,6 +6,7 @@ All notable changes to `equicast-api` are documented here. The format follows [K
 
 ### Added
 
+- A route to preview an import again with the symbols chosen so far, keeping the same import id.
 - Updating settings returns 422 when it changes the transaction type while the user holds shares.
 - The import preview returns `notes`, and refuses a positions file with a 422 when the user's transaction type is per transaction.
 - The import preview and commit read a Trading 212 export: they return each ticker with its market symbol, the rows that are not trades and any splits, and a commit can set symbols and leaves out any instrument with none.
