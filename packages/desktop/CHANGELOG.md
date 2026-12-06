@@ -6,11 +6,13 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- The import review shows the original price (on wide windows), the FX rate and the average price in your currency for an Average Price file.
 - The import review has a **Goes into** choice per instrument: the account or one of its pies.
 - The import review shows a position's average price in your default currency, not the instrument's.
 - The import review says which tickers of a file were imported from it earlier and are left out.
 - The import review refreshes its positions and trades after a symbol is corrected, keeps your ticks, and ticks a position that newly appears.
 - The import review shows a note when trades will be folded into an average cost.
+- The file type picker shows a Trading 212 mark instead of a chart icon.
 - Moving a holding into or out of a pie now picks it from a search-style list and lets you enter either a percentage or a number of shares; quantities read "2 shares".
 - Confirming an account deletion in a search-style popup instead of a side panel.
 - Choosing the file type (auto-detect, generic or Trading 212) from a search-style popup when importing, on an account and in Settings.

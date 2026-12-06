@@ -6,6 +6,8 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- A holding imported from an Average Price file records the day it was imported.
+- An Average Price import converts prices in another currency to your currency at the current exchange rate, including pence and other minor currencies, and keeps the rate on the holding.
 - `ImportStore.remap` and `commit` take `destinations` to import a symbol into a pie; the ledger records a `pie_id` (migration `0023`).
 - A holding has a `currency`, set by an import, and an imported trade's average price uses its exchange rate and a buy's fees, with `GBp` prices read as pounds.
 - An import records which tickers of a file were imported, so the rest of a partly imported file can be previewed and imported later.

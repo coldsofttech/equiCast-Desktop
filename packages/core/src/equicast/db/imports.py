@@ -110,6 +110,7 @@ class ImportRepository:
         currencies: Mapping[str, str] | None = None,
         pie_positions: Iterable[tuple[int, str, float, float]] = (),
         pie_trades: Mapping[int, TradePlan] | None = None,
+        fx_rates: Mapping[str, float] | None = None,
     ) -> None:
         """Set each ticker's quantity and average price and record the file, all or nothing.
 
@@ -121,7 +122,7 @@ class ImportRepository:
         them) that this call imported, so the rest can be imported from it later. ``mappings`` are
         saved under ``mapping_source`` in the same transaction, so a failed import saves none.
         ``currencies`` gives a ticker its instrument's currency; a holding that already has one
-        keeps it.
+        keeps it. ``fx_rates`` gives a ticker the rate applied to its price, saved with the holding.
 
         ``pie_positions`` are ``(pie_id, symbol, quantity, average_price)`` set the same way in
         pies; a symbol new to a pie starts with a 0% target. ``pie_trades`` are the ledger entries
@@ -144,8 +145,11 @@ class ImportRepository:
         )
         from equicast.db.ticker_mappings import add_mappings
         from equicast.errors import DuplicateImportError
-        from equicast.imports import OPENING_DATE, OPENING_KEY, cost_price
+        from equicast.imports import OPENING_DATE, OPENING_KEY, PROVIDERS, cost_price
 
+        imported_on = (
+            datetime.now(UTC).date().isoformat() if PROVIDERS[source].kind != "trades" else ""
+        )
         with self._database.session() as session:
             for ticker, quantity, average_price in positions:
                 holding = session.scalar(
@@ -168,11 +172,14 @@ class ImportRepository:
                             quantity=quantity,
                             average_price=average_price,
                             currency=(currencies or {}).get(ticker, ""),
+                            imported_on=imported_on,
+                            fx_rate=(fx_rates or {}).get(ticker, 1.0),
                         )
                     )
                 else:
                     holding.quantity = quantity
                     holding.average_price = average_price
+                    holding.fx_rate = (fx_rates or {}).get(ticker, holding.fx_rate)
                     holding.currency = holding.currency or (currencies or {}).get(ticker, "")
             batch = session.scalar(
                 select(ImportBatchTable).where(

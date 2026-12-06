@@ -39,6 +39,13 @@
   white-space: normal;
 }
 
+/* The price as the file gives it only fits on a wide window. */
+@media (max-width: 900px) {
+  .import-table .import-wide {
+    display: none;
+  }
+}
+
 /* Symbol, Find and the match picker sit on one line instead of stacking. */
 .import-symbol {
   display: flex;

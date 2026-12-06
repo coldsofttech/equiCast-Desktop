@@ -16,7 +16,8 @@ import { SortHeader } from '../../../screener/components/ScreenerResults/SortHea
 
 /**
  * @typedef {{ ticker: string, add_quantity: number, add_average_price: number, quantity: number,
- *   average_price: number, existing: boolean }} Position
+ *   average_price: number, existing: boolean, currency?: string, fx_rate?: number,
+ *   original_price?: number }} Position
  * @typedef {{ name: string, type: string, icon: string, currency: string }} Details
  * @typedef {{ row_number: number, ticker: string | null, reason: string }} InvalidRow
  * @typedef {{ row_number: number, trade_date: string, ticker: string, side: string,
@@ -297,6 +298,7 @@ export function ImportReview({ user }) {
   const trades = useMemo(() => preview?.trades ?? [], [preview]);
   const duplicates = useMemo(() => preview?.duplicates ?? [], [preview]);
   const isTrades = preview?.kind === 'trades';
+  const showRates = positions.some((item) => item.original_price > 0);
   const instruments = useMemo(() => preview?.instruments ?? [], [preview]);
   const skipped = Object.entries(preview?.skipped ?? {});
   const corporateActions = preview?.corporate_actions ?? [];
@@ -576,6 +578,16 @@ export function ImportReview({ user }) {
                 <SortHeader id="shares" sort={sort} onSort={sortBy} align="num">
                   Shares
                 </SortHeader>
+                {showRates && (
+                  <>
+                    <th scope="col" className="num import-wide">
+                      Original price
+                    </th>
+                    <th scope="col" className="num">
+                      FX rate
+                    </th>
+                  </>
+                )}
                 <SortHeader id="price" sort={sort} onSort={sortBy} align="num">
                   Average price
                 </SortHeader>
@@ -612,6 +624,16 @@ export function ImportReview({ user }) {
                     <span className="chip">{item.existing ? 'Held' : 'New'}</span>
                   </td>
                   <td className="num">{item.quantity}</td>
+                  {showRates && (
+                    <>
+                      <td className="num import-wide">
+                        {item.original_price
+                          ? formatPrice(item.original_price, item.currency || defaultCurrency)
+                          : '–'}
+                      </td>
+                      <td className="num">{item.original_price ? item.fx_rate : '–'}</td>
+                    </>
+                  )}
                   <td className="num">
                     {/* An import's average price is already in the default currency. */}
                     {formatPrice(item.average_price, defaultCurrency)}

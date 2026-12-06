@@ -44,6 +44,14 @@ QUANTITY_DECIMALS = 8
 OPENING_DATE = "0001-01-01"
 OPENING_KEY = "opening"
 
+#: Currencies quoted in a hundredth of a major one, by the major currency and the divisor.
+MINOR_CURRENCIES = {
+    "GBp": ("GBP", 100),
+    "GBX": ("GBP", 100),
+    "ZAc": ("ZAR", 100),
+    "ILA": ("ILS", 100),
+}
+
 #: Largest file and most rows an import reads.
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 5000
@@ -118,18 +126,28 @@ class PlannedPosition:
     existing: bool
     currency: str = ""
     pie_id: int = 0
+    #: The rate applied to the file's price, from its major currency to the default one.
+    fx_rate: float = 1.0
+    #: The average price as the file gives it, in ``currency``.
+    original_price: float = 0.0
+
+
+def split_currency(code: str) -> tuple[str, int]:
+    """Return a currency's major code and how many of it make one unit (100 for ``GBp``)."""
+    major, divisor = MINOR_CURRENCIES.get(code, (code, 1))
+    return major.upper(), divisor
 
 
 def cost_price(trade: TradeRow) -> float:
     """Return what a share of a trade cost, in the default currency.
 
-    A price in pence (``GBp``) is turned into pounds, then multiplied by the row's ``fx_rate``
-    (a row without one is taken as already in the default currency). A buy also carries its
-    ``sdrt`` and ``fx_fee``, spread over its shares; a sell's fees do not change the average.
+    A price in a minor currency (pence, ``GBp``) is turned into the major one, then multiplied by
+    the row's ``fx_rate`` (a row without one is taken as already in the default currency). A buy
+    also carries its ``sdrt`` and ``fx_fee``, spread over its shares; a sell's fees do not change
+    the average.
     """
     price = Decimal(trade.price)
-    if trade.currency == "GBp":
-        price /= 100
+    price /= split_currency(trade.currency or "")[1]
     if trade.fx_rate:
         price *= Decimal(trade.fx_rate)
     if trade.side == "BUY":
@@ -154,24 +172,43 @@ def _combine(
 def plan_average_positions(
     rows: Iterable[AveragePriceRow],
     held: Mapping[str, tuple[float, float]],
+    rates: Mapping[str, float] | None = None,
 ) -> list[PlannedPosition]:
     """Work out the position each ticker ends with.
 
     Rows for one ticker are combined at a weighted average, then added to what the account holds
     (``held`` maps an upper-case ticker to its quantity and average price). The result is in the
     order each ticker first appears.
+
+    ``rates`` maps a currency, as a row spells it, to the rate from its major currency to the
+    default one; a price in that currency is converted (a minor currency such as ``GBp`` is first
+    turned into its major one) and a row in another currency is taken as already converted.
     """
     combined: dict[str, tuple[str, float, float]] = {}
+    originals: dict[str, float] = {}
     currencies: dict[str, str] = {}
+    applied: dict[str, float] = {}
     for row in rows:
         key = row.ticker.upper()
         currencies[key] = row.currency or currencies.get(key, "")
+        fx_rate = (rates or {}).get(row.currency or "")
+        applied[key] = fx_rate or applied.get(key, 1.0)
+        price = row.average_price
+        if fx_rate:
+            price = float(
+                Decimal(price) / split_currency(row.currency or "")[1] * Decimal(fx_rate)
+            )
         if key in combined:
-            ticker, quantity, price = combined[key]
-            quantity, price = _combine(quantity, price, row.no_of_shares, row.average_price)
-            combined[key] = (ticker, quantity, price)
+            ticker, quantity, total = combined[key]
+            before = quantity
+            quantity, total = _combine(quantity, total, row.no_of_shares, price)
+            originals[key] = _combine(
+                before, originals[key], row.no_of_shares, row.average_price
+            )[1]
+            combined[key] = (ticker, quantity, total)
         else:
-            combined[key] = (row.ticker, row.no_of_shares, row.average_price)
+            combined[key] = (row.ticker, row.no_of_shares, price)
+            originals[key] = row.average_price
 
     planned: list[PlannedPosition] = []
     for key, (ticker, add_quantity, add_price) in combined.items():
@@ -182,7 +219,15 @@ def plan_average_positions(
             quantity, average = round(add_quantity, QUANTITY_DECIMALS), add_price
         planned.append(
             PlannedPosition(
-                ticker, add_quantity, add_price, quantity, average, key in held, currencies[key]
+                ticker,
+                add_quantity,
+                add_price,
+                quantity,
+                average,
+                key in held,
+                currencies[key],
+                fx_rate=applied[key],
+                original_price=originals[key],
             )
         )
     return planned
@@ -378,6 +423,8 @@ class _Pending:
     corporate_actions: list[CorporateAction]
     already_imported: list[str]
     expires: float
+    #: The rate found for each currency of an average-price file when it was previewed.
+    rates: dict[str, float] = field(default_factory=dict)
 
 
 def _with_symbols(
@@ -443,12 +490,16 @@ class ImportStore:
         source: str,
         content: bytes,
         search: Search | None = None,
+        rate: Callable[[str, str], float | None] | None = None,
     ) -> ImportPreview:
         """Read a file and work out what it would write, without writing it.
 
         ``source`` may be ``"auto"``, which picks the reader from the header. ``search`` looks an
         ISIN up in the market, to suggest a symbol for a broker's ticker; a failed lookup leaves
-        the instrument without one rather than failing the preview.
+        the instrument without one rather than failing the preview. ``rate`` returns the current
+        rate from one currency to another; with it, the prices of an average-price file in
+        another currency than the user's are converted, and a row whose rate cannot be found is
+        left out as invalid. A row with no currency is taken as already in the user's.
 
         Raises:
             ValidationError: If the source is unknown, the file is too large, too long or
@@ -495,6 +546,10 @@ class ImportStore:
             else:
                 rows.append(row)
 
+        rates: dict[str, float] = {}
+        if rate is not None:
+            rows = self._convert(user_id, rows, invalid, rates, rate)
+
         already: list[str] = []
         if done:
             in_file = {row.ticker.upper() for row in rows}
@@ -523,9 +578,42 @@ class ImportStore:
             [a for a in result.corporate_actions if a.ticker.upper() in in_file],
             already,
             now + PREVIEW_SECONDS,
+            rates,
         )
         self._pending[import_id] = pending
         return self._preview_of(import_id, pending, instruments, {})
+
+    def _convert(
+        self,
+        user_id: int,
+        rows: list[AveragePriceRow | TradeRow],
+        invalid: list[InvalidRow],
+        rates: dict[str, float],
+        rate: Callable[[str, str], float | None],
+    ) -> list[AveragePriceRow | TradeRow]:
+        """Find the rate of each currency in an average-price file; drop rows it is missing for."""
+        user = self._users.find_by_id(user_id)
+        default = (user.currency if user else "GBP").upper()
+        missing: set[str] = set()
+        for row in rows:
+            code = row.currency if isinstance(row, AveragePriceRow) else None
+            if not code or code in rates or code in missing:
+                continue
+            major = split_currency(code)[0]
+            found = 1.0 if major == default else rate(major, default)
+            if found:
+                rates[code] = found
+            else:
+                missing.add(code)
+        kept: list[AveragePriceRow | TradeRow] = []
+        for row in rows:
+            if isinstance(row, AveragePriceRow) and row.currency in missing:
+                major = split_currency(row.currency)[0]
+                reason = f"No exchange rate from {major} to {default}"
+                invalid.append(InvalidRow(row.row_number, row.ticker, reason))
+            else:
+                kept.append(row)
+        return kept
 
     def remap(
         self,
@@ -617,7 +705,7 @@ class ImportStore:
             import_id,
             pending.account_id,
             pending.source,
-            self._position_plans(pending.account_id, mapped, destinations),
+            self._position_plans(pending.account_id, mapped, destinations, pending.rates),
             invalid,
             instruments=instruments,
             skipped=pending.skipped,
@@ -707,6 +795,7 @@ class ImportStore:
             {p.ticker.upper(): p.currency for p in in_account if p.currency},
             [(p.pie_id, p.ticker, p.quantity, p.average_price) for p in planned if p.pie_id],
             plans,
+            {p.ticker.upper(): p.fx_rate for p in in_account},
         )
         del self._pending[import_id]
         unresolved = [i.source_ticker for i in instruments if not i.symbol]
@@ -789,8 +878,9 @@ class ImportStore:
             {
                 t.currency
                 for t in trades
-                if t.currency and t.fx_rate is None and t.currency.upper() != default
-                and t.currency != "GBp"
+                if t.currency
+                and t.fx_rate is None
+                and split_currency(t.currency)[0] != default
             }
         )
         if foreign:
@@ -830,12 +920,13 @@ class ImportStore:
         account_id: int,
         rows: Sequence[AveragePriceRow | TradeRow],
         destinations: Mapping[str, int],
+        rates: Mapping[str, float] | None = None,
     ) -> list[PlannedPosition]:
         positions = [row for row in rows if isinstance(row, AveragePriceRow)]
         return [
             replace(position, pie_id=pie_id)
             for pie_id, group in _by_destination(positions, destinations).items()
-            for position in plan_average_positions(group, self._held(account_id, pie_id))
+            for position in plan_average_positions(group, self._held(account_id, pie_id), rates)
         ]
 
     def _held(self, account_id: int, pie_id: int = 0) -> dict[str, tuple[float, float]]:

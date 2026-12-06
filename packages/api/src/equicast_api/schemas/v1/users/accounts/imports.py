@@ -85,6 +85,16 @@ class ImportPositionResponse(BaseModel):
     average_price: float = Field(description="Average price after the import.")
     existing: bool = Field(description="The account (or the pie) already holds this ticker.")
     pie_id: int = Field(default=0, description="The pie it goes into; `0` is the account.")
+    currency: str = Field(
+        default="", max_length=10, description="The currency of the file's price, if it gives one."
+    )
+    fx_rate: float = Field(
+        default=1.0,
+        description="The rate applied from the price's currency to yours; `1` if not converted.",
+    )
+    original_price: float = Field(
+        default=0.0, description="Average price as the file gives it, in `currency`."
+    )
 
 
 class ImportPieResponse(BaseModel):

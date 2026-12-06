@@ -77,6 +77,9 @@ def _position(position: PlannedPosition) -> ImportPositionResponse:
         average_price=position.average_price,
         existing=position.existing,
         pie_id=position.pie_id,
+        currency=position.currency,
+        fx_rate=position.fx_rate,
+        original_price=position.original_price,
     )
 
 
@@ -153,8 +156,17 @@ def preview_import(
     def find(query: str) -> list[str]:
         return [found.symbol for found in market.search(query, 5)]
 
+    def rate(currency: str, default: str) -> float | None:
+        try:
+            quote = market.quote(f"{currency}{default}=X")
+        except Exception:
+            return None
+        return quote.price if quote and quote.price > 0 else None
+
     try:
-        preview = imports.preview(user_id, account_id, body.source, body.content.encode(), find)
+        preview = imports.preview(
+            user_id, account_id, body.source, body.content.encode(), find, rate
+        )
     except UnknownAccountError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except DuplicateImportError as exc:

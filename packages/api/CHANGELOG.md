@@ -6,6 +6,7 @@ All notable changes to `equicast-api` are documented here. The format follows [K
 
 ### Added
 
+- An Average Price import preview converts prices to the user's currency at the current exchange rate and returns each position's currency, rate and original price.
 - Import preview, remap and commit take `destinations` (symbol to pie id) and the preview lists the account's `pies`.
 - A holding returns its `currency`, empty until an import records it.
 - The import preview lists `already_imported` tickers and accepts a partly imported file again, refusing it with 409 only once every ticker is imported.
