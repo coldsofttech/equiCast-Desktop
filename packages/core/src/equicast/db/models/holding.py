@@ -24,3 +24,4 @@ class HoldingTable(Base):
     website: Mapped[str] = mapped_column(default="", server_default="")
     quantity: Mapped[float] = mapped_column(default=0.0, server_default="0")
     average_price: Mapped[float] = mapped_column(default=0.0, server_default="0")
+    currency: Mapped[str] = mapped_column(default="", server_default="")

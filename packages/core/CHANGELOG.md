@@ -6,6 +6,7 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- A holding has a `currency`, set by an import, and an imported trade's average price uses its exchange rate and a buy's fees, with `GBp` prices read as pounds.
 - An import records which tickers of a file were imported, so the rest of a partly imported file can be previewed and imported later.
 - A previewed import can be worked out again with the symbols the user has chosen, without saving anything.
 

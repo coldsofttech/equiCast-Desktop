@@ -6,6 +6,7 @@ All notable changes to `equicast-api` are documented here. The format follows [K
 
 ### Added
 
+- A holding returns its `currency`, empty until an import records it.
 - The import preview lists `already_imported` tickers and accepts a partly imported file again, refusing it with 409 only once every ticker is imported.
 - A route to preview an import again with the symbols chosen so far, keeping the same import id.
 - Updating settings returns 422 when it changes the transaction type while the user holds shares.

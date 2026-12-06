@@ -114,6 +114,14 @@ describe('ImportReview with a Trading 212 file', () => {
     accounts.commitImport.mockResolvedValue({});
   });
 
+  it('shows a position average in the default currency, not the instrument', async () => {
+    instruments.getStats.mockResolvedValue({ currency: 'USD' });
+    renderReview(t212);
+
+    expect(await screen.findByText('£100.00')).toBeInTheDocument();
+    expect(screen.queryByText('US$100.00')).not.toBeInTheDocument();
+  });
+
   it('shows the instruments, the rows that are not trades and the corporate actions', async () => {
     const { container } = renderReview(t212);
     const user = userEvent.setup();

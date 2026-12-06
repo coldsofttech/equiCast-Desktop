@@ -29,4 +29,6 @@ class TransactionTable(Base):
     fx_rate: Mapped[float | None] = mapped_column(default=None)
     sdrt: Mapped[float | None] = mapped_column(default=None)
     fx_fee: Mapped[float | None] = mapped_column(default=None)
+    #: The price per share in the default currency, with a buy's fees; ``None`` before it was kept.
+    cost_price: Mapped[float | None] = mapped_column(default=None)
     dedup_key: Mapped[str]

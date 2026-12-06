@@ -37,6 +37,7 @@ def test_a_row_is_a_named_tuple_with_these_fields() -> None:
         "website",
         "quantity",
         "average_price",
+        "currency",
     )
 
 
@@ -139,5 +140,6 @@ def test_the_row_helper_copies_a_table_object() -> None:
         website="w",
         quantity=1.5,
         average_price=2.5,
+        currency="USD",
     )
-    assert module._row(table) == HoldingRow(4, 1, "A", "n", "e", "t", "w", 1.5, 2.5)
+    assert module._row(table) == HoldingRow(4, 1, "A", "n", "e", "t", "w", 1.5, 2.5, "USD")

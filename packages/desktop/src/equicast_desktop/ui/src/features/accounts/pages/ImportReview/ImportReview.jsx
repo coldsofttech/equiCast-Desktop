@@ -573,10 +573,8 @@ export function ImportReview({ user }) {
                   </td>
                   <td className="num">{item.quantity}</td>
                   <td className="num">
-                    {formatPrice(
-                      item.average_price,
-                      details[item.ticker]?.currency || defaultCurrency,
-                    )}
+                    {/* An import's average price is already in the default currency. */}
+                    {formatPrice(item.average_price, defaultCurrency)}
                   </td>
                 </tr>
               ))}

@@ -22,3 +22,6 @@ class HoldingResponse(BaseModel):
     icon_url: str | None = None
     quantity: float
     average_price: float
+    currency: str = Field(
+        default="", description="The instrument's currency, when an import recorded it."
+    )

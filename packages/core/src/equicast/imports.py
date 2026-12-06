@@ -115,6 +115,25 @@ class PlannedPosition:
     quantity: float
     average_price: float
     existing: bool
+    currency: str = ""
+
+
+def cost_price(trade: TradeRow) -> float:
+    """Return what a share of a trade cost, in the default currency.
+
+    A price in pence (``GBp``) is turned into pounds, then multiplied by the row's ``fx_rate``
+    (a row without one is taken as already in the default currency). A buy also carries its
+    ``sdrt`` and ``fx_fee``, spread over its shares; a sell's fees do not change the average.
+    """
+    price = Decimal(trade.price)
+    if trade.currency == "GBp":
+        price /= 100
+    if trade.fx_rate:
+        price *= Decimal(trade.fx_rate)
+    if trade.side == "BUY":
+        fees = Decimal(trade.sdrt or 0) + Decimal(trade.fx_fee or 0)
+        price += fees / Decimal(trade.no_of_shares)
+    return float(price)
 
 
 def detect_source(content: bytes) -> str:
@@ -141,8 +160,10 @@ def plan_average_positions(
     order each ticker first appears.
     """
     combined: dict[str, tuple[str, float, float]] = {}
+    currencies: dict[str, str] = {}
     for row in rows:
         key = row.ticker.upper()
+        currencies[key] = row.currency or currencies.get(key, "")
         if key in combined:
             ticker, quantity, price = combined[key]
             quantity, price = _combine(quantity, price, row.no_of_shares, row.average_price)
@@ -158,7 +179,9 @@ def plan_average_positions(
         else:
             quantity, average = round(add_quantity, QUANTITY_DECIMALS), add_price
         planned.append(
-            PlannedPosition(ticker, add_quantity, add_price, quantity, average, key in held)
+            PlannedPosition(
+                ticker, add_quantity, add_price, quantity, average, key in held, currencies[key]
+            )
         )
     return planned
 
@@ -228,7 +251,8 @@ def plan_trades(
         elif key in held:
             quantity, average = Decimal(held[key][0]), Decimal(held[key][1])
         events += [
-            (t.trade_date, 1, t.row_number, t.side, t.no_of_shares, t.price, t) for t in trades
+            (t.trade_date, 1, t.row_number, t.side, t.no_of_shares, cost_price(t), t)
+            for t in trades
         ]
         events.sort(key=lambda event: event[:3])
 
@@ -267,6 +291,7 @@ def plan_trades(
                     float(round(quantity, QUANTITY_DECIMALS)),
                     float(average),
                     key in held,
+                    next((t.currency for t in reversed(trades) if t.currency), ""),
                 )
             )
     kept.sort(key=lambda row: (row.trade_date, row.row_number))
@@ -524,7 +549,7 @@ class ImportStore:
                 instruments,
                 pending.skipped,
                 pending.corporate_actions,
-                [] if self._per_transaction(pending.user_id) else [AVERAGE_COST_NOTE],
+                self._notes(pending.user_id, plan.trades),
                 pending.already_imported,
             )
         invalid.sort(key=lambda row: row.row_number)
@@ -615,6 +640,7 @@ class ImportStore:
             [i.source_ticker for i in instruments if i.symbol],
             _mapping_source(pending.source),
             self._mapper.rows(self._to_remember(pending.source, instruments)),
+            {p.ticker.upper(): p.currency for p in planned if p.currency},
         )
         del self._pending[import_id]
         unresolved = [i.source_ticker for i in instruments if not i.symbol]
@@ -686,6 +712,26 @@ class ImportStore:
             and i.match not in (SAVED, NONE)
             and (source == "trading212" or i.match == MANUAL)
         ]
+
+    def _notes(self, user_id: int, trades: Iterable[TradeRow]) -> list[str]:
+        """Say what a trades file will do that the user might not expect."""
+        notes = [] if self._per_transaction(user_id) else [AVERAGE_COST_NOTE]
+        user = self._users.find_by_id(user_id)
+        default = (user.currency if user else "GBP").upper()
+        foreign = sorted(
+            {
+                t.currency
+                for t in trades
+                if t.currency and t.fx_rate is None and t.currency.upper() != default
+                and t.currency != "GBp"
+            }
+        )
+        if foreign:
+            notes.append(
+                f"No exchange rate for {', '.join(foreign)} trades, so their prices are kept as "
+                f"they are, not converted to {default}."
+            )
+        return notes
 
     def _per_transaction(self, user_id: int) -> bool:
         user = self._users.find_by_id(user_id)

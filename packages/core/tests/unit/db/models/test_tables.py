@@ -81,6 +81,7 @@ def test_the_metadata_knows_exactly_these_tables() -> None:
                 "website",
                 "quantity",
                 "average_price",
+                "currency",
             ],
         ),
         (

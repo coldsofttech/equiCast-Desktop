@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Imported trades now use their exchange rate and fees in the average price, pence are read as pounds, and each holding remembers its currency.
 - A file you imported only in part can be imported again for the tickers you left out, without repeating the ones already imported.
 - The import review updates its positions and trades as soon as you correct a ticker's symbol, instead of only when you import.
 - The transaction type in Settings cannot be changed while any of your accounts or pies holds shares.

@@ -30,7 +30,9 @@ NEW = {
 
 
 def test_the_response_copies_a_holding_and_links_the_icon() -> None:
-    holding = Holding(3, 1, "AAPL", "Apple", "NMS", "Equity", "https://www.apple.com", 2.0, 99.0)
+    holding = Holding(
+        3, 1, "AAPL", "Apple", "NMS", "Equity", "https://www.apple.com", 2.0, 99.0, "USD"
+    )
     body = module._response(holding).model_dump()
     assert body == {
         "id": 3,
@@ -41,6 +43,7 @@ def test_the_response_copies_a_holding_and_links_the_icon() -> None:
         "icon_url": "/api/v1/market/icon?website=https%3A%2F%2Fwww.apple.com",
         "quantity": 2.0,
         "average_price": 99.0,
+        "currency": "USD",
     }
 
 

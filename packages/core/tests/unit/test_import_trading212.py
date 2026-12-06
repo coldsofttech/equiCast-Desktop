@@ -1,3 +1,4 @@
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from equicast import (
     UserStore,
     ValidationError,
 )
+from equicast.imports import TradeRow, cost_price
 from equicast.security import passwords as password_module
 from equicast.ticker_mapping import TickerMapper
 
@@ -92,8 +94,9 @@ def test_commit_replays_trades_by_date_into_an_average_cost_position(world: Worl
     result = world.imports.commit(world.alice, preview.import_id)
 
     assert (result.trades_added, result.duplicates_skipped, result.unresolved) == (3, 0, [])
-    # AAPL: bought 2 at 130, sold 1 at 160, so 1 share is held at the 130 average.
-    assert world.held() == {"AAPL": (1.0, 130.0), "VUSA.L": (3.0, 68.2)}
+    # AAPL: bought 2 at 130 USD (0.8 GBP each) plus a 0.31 fee, sold 1, so 1 share is held at
+    # 104.155. VUSA: 3 at 68.20 pence, plus a 0.01 stamp duty.
+    assert world.held() == {"AAPL": (1.0, 104.155), "VUSA.L": (3.0, 0.685333)}
 
 
 def test_the_symbols_are_remembered_and_used_on_the_next_import(world: World) -> None:
@@ -112,6 +115,67 @@ def test_the_symbols_are_remembered_and_used_on_the_next_import(world: World) ->
         "AAPL": ("AAPL", "saved"),
         "VUSA": ("VUSA.L", "saved"),
     }
+
+
+def _trade(side: str = "BUY", **fields: object) -> TradeRow:
+    values: dict[str, object] = {
+        "row_number": 1,
+        "trade_date": "2024-01-02",
+        "ticker": "AAPL",
+        "side": side,
+        "no_of_shares": 2.0,
+        "price": 100.0,
+        "currency": "USD",
+        "fx_rate": 0.8,
+        "sdrt": 1.0,
+        "fx_fee": 0.6,
+        "dedup_key": "k",
+    }
+    values.update(fields)
+    return TradeRow(**values)  # type: ignore[arg-type]
+
+
+def test_a_buy_costs_its_price_converted_plus_its_fees_per_share() -> None:
+    # 100 USD at 0.8 is 80 GBP a share, and 1.60 of fees over 2 shares adds 0.80.
+    assert cost_price(_trade()) == pytest.approx(80.8)
+
+
+def test_a_sell_is_converted_but_its_fees_do_not_count() -> None:
+    assert cost_price(_trade("SELL")) == pytest.approx(80.0)
+
+
+def test_pence_become_pounds_and_a_row_without_a_rate_keeps_its_price() -> None:
+    assert cost_price(_trade(currency="GBp", price=68.2, fx_rate=None, sdrt=None, fx_fee=None)) == (
+        pytest.approx(0.682)
+    )
+    assert cost_price(_trade(fx_rate=None, sdrt=None, fx_fee=None)) == pytest.approx(100.0)
+
+
+def test_a_holding_records_its_instruments_currency(world: World) -> None:
+    preview = world.imports.preview(world.alice, world.isa, "trading212", Y2023, _search)
+    world.imports.commit(world.alice, preview.import_id)
+
+    currencies = {h.ticker: h.currency for h in world.holdings.for_account(world.alice, world.isa)}
+    assert currencies == {"AAPL": "USD", "VUSA.L": "GBp"}
+
+
+def test_a_per_transaction_account_rebuilds_with_the_converted_cost(world: World) -> None:
+    with sqlite3.connect(world.path) as connection:
+        connection.execute("UPDATE users SET transaction_type = 'per_transaction'")
+    preview = world.imports.preview(world.alice, world.isa, "trading212", Y2023, _search)
+    world.imports.commit(world.alice, preview.import_id)
+
+    assert world.held() == {"AAPL": (1.0, 104.155), "VUSA.L": (3.0, 0.685333)}
+
+
+def test_a_trade_in_another_currency_without_a_rate_is_noted(world: World) -> None:
+    csv = Y2023.decode() + (
+        "Market buy,2023-05-03 09:00:00,US0378331005,AAPL,Apple,EOF0010,1,200,EUR,,,GBP,160,GBP,,,,,,\n"
+    )
+
+    preview = world.imports.preview(world.alice, world.isa, "trading212", csv.encode(), _search)
+
+    assert any("EUR" in note for note in preview.notes)
 
 
 def test_a_failed_mapping_save_rolls_the_whole_import_back(
@@ -154,11 +218,12 @@ def test_overlapping_exports_do_not_count_a_trade_twice(world: World) -> None:
         preview = world.imports.preview(world.alice, world.isa, "trading212", content, _search)
         world.imports.commit(world.alice, preview.import_id)
 
-    # EOF0002 is in both files. VUSA: 3 + 2. AAPL: (2 - 1) at 130, then 4 at 175.
+    # EOF0002 is in both files. VUSA: 3 + 2. AAPL: (2 - 1) at 104.155, then 4 more.
     held = world.held()
     assert set(held) == {"AAPL", "VUSA.L"}
-    assert held["AAPL"] == pytest.approx((5.0, 166.0))
-    assert held["VUSA.L"] == pytest.approx((5.0, (3 * 68.2 + 2 * 72.0) / 5))
+    assert held["AAPL"] == pytest.approx((5.0, 131.23322))
+    # In pounds: 3 at 0.682 plus a 0.01 stamp duty, and 2 at 0.72.
+    assert held["VUSA.L"] == pytest.approx((5.0, (3 * 0.682 + 0.01 + 2 * 0.72) / 5))
 
 
 def test_the_order_files_are_imported_in_does_not_change_what_is_held(tmp_path: Path) -> None:

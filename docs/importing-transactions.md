@@ -38,8 +38,8 @@ The transaction type itself cannot be changed while any of the user's accounts, 
 | `no_of_shares` | Yes | Above 0. |
 | `price_native` | Yes | Above 0, in the instrument's own currency. |
 | `currency` | No | `GBX` becomes `GBp`. Kept on the ledger entry. |
-| `fx_rate` | No | Rate from the instrument's currency to your default currency. Kept, not applied to the average price. |
-| `sdrt`, `fx_fee` | No | Fees in your default currency. Kept, not added to the average price. |
+| `fx_rate` | No | Rate from the instrument's currency to your default currency. A price is multiplied by it; a row without one keeps its price. A `GBp` price is divided by 100 first. |
+| `sdrt`, `fx_fee` | No | Fees in your default currency. On a buy they are added to the cost, spread over its shares; on a sell they do not change the average price. |
 | `external_id` | No | Used to recognise the same trade in another file. |
 | `isin` | No | Used to find the market symbol (see [Ticker mapping](#ticker-mapping)). |
 
@@ -54,7 +54,9 @@ Export it from Trading 212 under **Settings, History, Export** with orders inclu
 - **Bad rows**: a buy or sell whose data cannot be used, such as a price of `0E-10` left by a corporate action, is listed with its row number and never stops the file.
 - **Corporate actions**: a row whose action contains split, spin-off, acquisition, merger, consolidation or a stock distribution is skipped, and when it is for an instrument in the file the review warns that the share count may be wrong. They are not applied.
 - **FX**: the export's `Exchange rate` is default currency to the instrument's, so the reader inverts it once, in `parse_trading212`, to the instrument-to-default rate kept as `fx_rate`. A blank, `Not available` or zero rate is no rate.
-- **Fees**: `Stamp duty reserve tax` and `Currency conversion fee` are read as already in your default currency. They are kept on the ledger entry, not applied to the average price.
+- **Fees**: `Stamp duty reserve tax` and `Currency conversion fee` are read as already in your default currency. A buy's fees are added to its cost (see `cost_price` in `equicast.imports`); the converted price is kept on the ledger entry as `cost_price`, so a per-transaction account rebuilds from it. Entries from before this was kept have none and use their price as it was.
+
+A holding records the instrument's `currency` the first time an import sets it (a positions file's price is taken as already in your default currency, so its `currency` only labels the holding). A trade in a currency other than your default with no `fx_rate` keeps its price unconverted, and the review says so.
 - **GBX** is read as `GBp`.
 - **Dedup**: the order `ID` is the trade's key (`t212:<ID>`), so several exports, one per year, import cleanly and a trade in two of them counts once. A row with no `ID` falls back to a hash of the trade.
 - **Order**: in average-cost mode each file is folded into what the account holds, so the quantities agree whatever order files are imported in, but the average price follows the order, because a later file's older trades are not placed by date among the earlier ones. Import files oldest first. In a **per-transaction** account the position is rebuilt from the ledger by date, so the order does not matter at all: each trade is one ledger entry keyed `t212:<ID>`, an overlapping export adds only the new trades, and the same file again is refused.

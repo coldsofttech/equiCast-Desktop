@@ -24,6 +24,7 @@ def _holding(row: HoldingRow) -> Holding:
         website=row.website,
         quantity=row.quantity,
         average_price=row.average_price,
+        currency=row.currency,
     )
 
 

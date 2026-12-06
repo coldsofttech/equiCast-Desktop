@@ -61,7 +61,12 @@ class ImportRepository:
                 .order_by(TransactionTable.id)
             ):
                 entries.setdefault(row.ticker.upper(), []).append(
-                    LedgerEntry(row.trade_date, row.side, row.quantity, row.price)
+                    LedgerEntry(
+                        row.trade_date,
+                        row.side,
+                        row.quantity,
+                        row.price if row.cost_price is None else row.cost_price,
+                    )
                 )
         return entries
 
@@ -94,6 +99,7 @@ class ImportRepository:
         file_tickers: Iterable[str] = (),
         mapping_source: str = "",
         mappings: Iterable[tuple[str, str, str, str, str]] = (),
+        currencies: Mapping[str, str] | None = None,
     ) -> None:
         """Set each ticker's quantity and average price and record the file, all or nothing.
 
@@ -104,6 +110,8 @@ class ImportRepository:
         The file is recorded once per account, with ``file_tickers`` (the tickers as the file gives
         them) that this call imported, so the rest can be imported from it later. ``mappings`` are
         saved under ``mapping_source`` in the same transaction, so a failed import saves none.
+        ``currencies`` gives a ticker its instrument's currency; a holding that already has one
+        keeps it.
 
         Raises:
             DuplicateImportError: If any of ``file_tickers`` was already imported from the file.
@@ -121,7 +129,7 @@ class ImportRepository:
         )
         from equicast.db.ticker_mappings import add_mappings
         from equicast.errors import DuplicateImportError
-        from equicast.imports import OPENING_DATE, OPENING_KEY
+        from equicast.imports import OPENING_DATE, OPENING_KEY, cost_price
 
         with self._database.session() as session:
             for ticker, quantity, average_price in positions:
@@ -144,11 +152,13 @@ class ImportRepository:
                             website=website,
                             quantity=quantity,
                             average_price=average_price,
+                            currency=(currencies or {}).get(ticker, ""),
                         )
                     )
                 else:
                     holding.quantity = quantity
                     holding.average_price = average_price
+                    holding.currency = holding.currency or (currencies or {}).get(ticker, "")
             batch = session.scalar(
                 select(ImportBatchTable).where(
                     ImportBatchTable.account_id == account_id,
@@ -187,6 +197,7 @@ class ImportRepository:
                             side="BUY",
                             quantity=quantity,
                             price=average_price,
+                            cost_price=average_price,
                             dedup_key=OPENING_KEY,
                         )
                     )
@@ -205,6 +216,7 @@ class ImportRepository:
                             fx_rate=trade.fx_rate,
                             sdrt=trade.sdrt,
                             fx_fee=trade.fx_fee,
+                            cost_price=cost_price(trade),
                             dedup_key=trade.dedup_key,
                         )
                     )

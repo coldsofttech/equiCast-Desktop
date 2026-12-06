@@ -45,6 +45,7 @@ def _response(holding: Holding) -> HoldingResponse:
         icon_url=icon_url(holding.website),
         quantity=holding.quantity,
         average_price=holding.average_price,
+        currency=holding.currency,
     )
 
 

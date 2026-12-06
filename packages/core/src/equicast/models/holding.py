@@ -16,3 +16,4 @@ class Holding:
     website: str = ""
     quantity: float = 0.0
     average_price: float = 0.0
+    currency: str = ""

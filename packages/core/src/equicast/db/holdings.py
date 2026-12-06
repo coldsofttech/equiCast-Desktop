@@ -21,6 +21,7 @@ class HoldingRow(NamedTuple):
     website: str
     quantity: float
     average_price: float
+    currency: str = ""
 
 
 def _row(holding: HoldingTable) -> HoldingRow:
@@ -34,6 +35,7 @@ def _row(holding: HoldingTable) -> HoldingRow:
         holding.website,
         holding.quantity,
         holding.average_price,
+        holding.currency,
     )
 
 
