@@ -76,3 +76,32 @@ def by_group(
         return ranked
     rank = {name: i for i, name in enumerate(order)}
     return sorted(ranked, key=lambda w: rank.get(w.name, len(rank)))
+
+
+def weighted_rates(
+    values: dict[str, float],
+    rates: dict[str, dict[int, float | None]],
+    minimum: float = 0.5,
+) -> dict[int, float | None]:
+    """Blend each symbol's growth rate per period into one, weighted by what the symbol is worth.
+
+    ``rates`` maps a symbol to its rate for each period (in years), ``None`` where it has too
+    little history. A period is blended over the symbols that have a rate, and is ``None`` unless
+    they make up at least ``minimum`` of the total value. A symbol worth nothing is left out.
+    """
+    held = {symbol: value for symbol, value in values.items() if value > 0}
+    whole = sum(held.values())
+    blended: dict[int, float | None] = {}
+    for years in sorted({y for per in rates.values() for y in per}):
+        counted = {
+            symbol: rate
+            for symbol, value in held.items()
+            if (rate := rates.get(symbol, {}).get(years)) is not None
+        }
+        covered = sum(held[symbol] for symbol in counted)
+        blended[years] = (
+            sum(held[symbol] * rate for symbol, rate in counted.items()) / covered
+            if whole > 0 and covered > 0 and covered / whole >= minimum
+            else None
+        )
+    return blended

@@ -17,6 +17,17 @@ export const getPieSectorAllocation = (userId, accountId, pieId) =>
   request(`/users/${userId}/accounts/${accountId}/pies/${pieId}/sector-allocation`);
 
 /**
+ * The pie's compound annual growth over each trailing window, in years, or null where too little
+ * of its value has that much history.
+ * @param {number} userId
+ * @param {number} accountId
+ * @param {number} pieId
+ * @returns {Promise<{cagr: Record<number, number | null>}>}
+ */
+export const getPieCagr = (userId, accountId, pieId) =>
+  request(`/users/${userId}/accounts/${accountId}/pies/${pieId}/cagr`);
+
+/**
  * @typedef {{total: number, items: Weight[]}} Allocation
  */
 

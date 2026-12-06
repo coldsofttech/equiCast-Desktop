@@ -1,24 +1,38 @@
 import './PieAllocations.css';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   getPieAssetAllocation,
+  getPieCagr,
   getPieMarketCapAllocation,
   getPieSectorAllocation,
 } from '../../../../api/accounts/index.js';
+import { CagrCard } from '../../../../charts/cagr/CagrCard.jsx';
+import { HoldingsHeatmap } from '../../../../shared/components/HoldingsHeatmap/HoldingsHeatmap.jsx';
 import { SectorAllocation } from '../../../../shared/components/SectorAllocation/SectorAllocation.jsx';
 
 /** @typedef {import('../../../../api/accounts/pieAllocation.js').Weight} Weight */
 
 /**
- * How the pie's value is spread: by sector, then asset class beside market cap. A card with
- * nothing to show is left out.
+ * How the pie's value is spread: by sector, then asset class beside market cap, then its growth.
+ * An allocation card with nothing to show is left out.
  * @param {object} props
  * @param {{id: number}} props.user
  * @param {number} props.accountId
  * @param {number} props.pieId
  * @param {unknown} [props.refreshKey] Reloads the allocations when it changes, e.g. the holdings.
+ * @param {import('../../../../shared/components/HoldingsHeatmap/buildTiles.js').HeatmapHolding[]} [props.holdings]
+ * @param {Record<string, {name: string, icon_url: string}>} [props.instruments]
+ * @param {(amount: number) => string} [props.money]
  */
-export function PieAllocations({ user, accountId, pieId, refreshKey }) {
+export function PieAllocations({
+  user,
+  accountId,
+  pieId,
+  refreshKey,
+  holdings = [],
+  instruments = {},
+  money = String,
+}) {
   const [sectors, setSectors] = useState(
     /** @type {import('../../../../api/accounts/pieAllocation.js').SectorWeight[]} */ ([]),
   );
@@ -49,6 +63,12 @@ export function PieAllocations({ user, accountId, pieId, refreshKey }) {
     };
   }, [user.id, accountId, pieId, refreshKey]);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `refreshKey` reloads the growth with the holdings
+  const loadCagr = useMemo(
+    () => () => getPieCagr(user.id, accountId, pieId),
+    [user.id, accountId, pieId, refreshKey],
+  );
+
   return (
     <>
       {sectors.length > 0 && <SectorAllocation sectors={sectors} />}
@@ -58,6 +78,12 @@ export function PieAllocations({ user, accountId, pieId, refreshKey }) {
           {caps.length > 0 && <SectorAllocation title="Market cap allocation" sectors={caps} />}
         </div>
       )}
+      <CagrCard
+        symbol={`pie-${pieId}`}
+        load={loadCagr}
+        note="Compound annual growth rate over each trailing window, price return excluding dividends, blending each holding by its current value."
+      />
+      <HoldingsHeatmap holdings={holdings} instruments={instruments} money={money} />
     </>
   );
 }

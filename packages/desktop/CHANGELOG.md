@@ -6,6 +6,8 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- A pie page shows a Holdings heatmap beneath the CAGR card, with tiles sized by value and coloured by total return, and small holdings grouped as Other.
+- A pie page shows a CAGR card beneath the allocations, with its holdings' growth over 1 to 10 years.
 - A pie page shows Asset allocation and Market cap allocation cards side by side beneath Sector allocation.
 - A pie page shows a Sector allocation card beneath Holdings; click a sector to see its industries.
 - A pie page shows a chart of its value over time against what you invested, with the same periods as a stock's chart, and can be compared with another pie.

@@ -1,4 +1,4 @@
-"""A pie's value spread across sectors, served under
+"""A pie's value spread across sectors, and its growth, served under
 ``/api/v1/users/{user_id}/accounts/{account_id}/pies/{pie_id}``."""
 
 from typing import TYPE_CHECKING, Any
@@ -12,6 +12,7 @@ from equicast_api.routers.v1.users.accounts.pies import Pies
 from equicast_api.routers.v1.users.accounts.valuation import Valued
 from equicast_api.schemas.v1 import (
     AllocationResponse,
+    CagrResponse,
     SectorAllocationResponse,
     SectorWeightResponse,
     WeightResponse,
@@ -138,6 +139,35 @@ def get_pie_market_cap_allocation(
         cap = snapshot.market_cap
         groups[snapshot.symbol] = cap_band(cap * usd if cap is not None and usd else None)
     return _response(by_group(values, groups, cap_bands()))
+
+
+@router.get("/cagr", summary="Get a pie's growth", responses=ERRORS)
+def get_pie_cagr(
+    user_id: UserId,
+    account_id: AccountId,
+    pie_id: PieId,
+    pies: Pies,
+    market: Market,
+    valued: Valued,
+) -> CagrResponse:
+    """Return the compound annual growth rate over the last 1, 2, 3, 5 and 10 years.
+
+    Each holding's own price growth is blended by what it is worth now, so it shows how the
+    holdings performed, not when they were bought. A period is `null` unless holdings making up
+    at least half of the pie's value have that much history.
+    """
+    from equicast import weighted_rates
+    from equicast_market import MarketDataError
+
+    values = _values(user_id, account_id, pie_id, pies, valued)
+    rates: dict[str, dict[int, float | None]] = {}
+    for symbol in values:
+        try:
+            rates[symbol] = market.cagr(symbol)
+        except (MarketDataError, ValueError):
+            continue
+    blended = weighted_rates(values, rates)
+    return CagrResponse(cagr={str(years): rate for years, rate in blended.items()})
 
 
 def _quote_type(market: "MarketSearch", symbol: str) -> str:

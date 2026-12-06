@@ -1,5 +1,5 @@
 import './CagrCard.css';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getCagr } from '../../api/instruments/index.js';
 import config from '../../config/config.json';
 import { useReducedMotion } from '../../hooks/useReducedMotion.js';
@@ -61,9 +61,21 @@ function Figure({ value, active, delay, className }) {
  * centre line (green up, red down) scaled to the largest figure. Loads on its own, so the page
  * header never waits for price history; windows without enough history are left out.
  *
- * @param {{ symbol: string, priceOnly?: boolean, income?: string, rateChange?: boolean }} props
+ * `load` replaces the instrument lookup for a symbol with another source of rates, such as a pie's;
+ * keep it stable (memoised), since a new one reloads the card.
+ *
+ * @param {{ symbol: string, priceOnly?: boolean, income?: string, rateChange?: boolean,
+ *   load?: () => Promise<{cagr: Record<number, number | null>}>, note?: string }} props
  */
-export function CagrCard({ symbol, priceOnly = false, income = 'dividends', rateChange = false }) {
+export function CagrCard({
+  symbol,
+  priceOnly = false,
+  income = 'dividends',
+  rateChange = false,
+  load: loadRates,
+  note,
+}) {
+  const load = useMemo(() => loadRates ?? (() => getCagr(symbol)), [loadRates, symbol]);
   /** @type {[{ symbol: string | null, rates: Record<number, number | null> | null, error: string }, Function]} */
   const [result, setResult] = useState({ symbol: null, rates: null, error: '' });
   const [revealedFor, setRevealedFor] = useState(/** @type {string | null} */ (null));
@@ -76,7 +88,7 @@ export function CagrCard({ symbol, priceOnly = false, income = 'dividends', rate
 
   useEffect(() => {
     let current = true;
-    getCagr(symbol)
+    load()
       .then((body) => {
         if (!current) return;
         setResult({ symbol, rates: body.cagr, error: '' });
@@ -90,7 +102,7 @@ export function CagrCard({ symbol, priceOnly = false, income = 'dividends', rate
     return () => {
       current = false;
     };
-  }, [symbol]);
+  }, [symbol, load]);
 
   const rows = rates
     ? PERIODS.flatMap((years) => {
@@ -164,11 +176,12 @@ export function CagrCard({ symbol, priceOnly = false, income = 'dividends', rate
         </ul>
       )}
       <p className="muted cagr-note">
-        {rateChange
-          ? 'Annualised change in the exchange rate over each trailing window.'
-          : priceOnly
-            ? 'Compound annual growth rate over each trailing window, price return excluding dividends.'
-            : `Compound annual growth rate over each trailing window, including reinvested ${income}.`}
+        {note ??
+          (rateChange
+            ? 'Annualised change in the exchange rate over each trailing window.'
+            : priceOnly
+              ? 'Compound annual growth rate over each trailing window, price return excluding dividends.'
+              : `Compound annual growth rate over each trailing window, including reinvested ${income}.`)}
       </p>
     </section>
   );

@@ -408,7 +408,15 @@ export function PieDetail({ user, balancesHidden = false }) {
         )}
       </section>
 
-      <PieAllocations user={user} accountId={accountId} pieId={pieId} refreshKey={holdings} />
+      <PieAllocations
+        user={user}
+        accountId={accountId}
+        pieId={pieId}
+        refreshKey={holdings}
+        holdings={holdings}
+        instruments={instruments}
+        money={money}
+      />
 
       <Drawer
         open={moving !== null}
