@@ -1,5 +1,6 @@
 import io
 from pathlib import Path
+from typing import NamedTuple, cast
 
 import pytest
 
@@ -13,7 +14,9 @@ from equicast import (
 from equicast.db import Database
 from equicast.imports import (
     ImportParseError,
+    InvalidRow,
     LedgerEntry,
+    TradeRow,
     detect_source,
     parse_trades_csv,
     plan_trades,
@@ -23,8 +26,14 @@ from equicast.security import passwords as password_module
 HEADER = "date,ticker,type,no_of_shares,price_native"
 
 
-def _parse(text: str):
-    return parse_trades_csv(io.BytesIO(text.encode()))
+class Parsed(NamedTuple):
+    rows: list[TradeRow]
+    invalid_rows: list[InvalidRow]
+
+
+def _parse(text: str) -> Parsed:
+    result = parse_trades_csv(io.BytesIO(text.encode()))
+    return Parsed(cast("list[TradeRow]", list(result.rows)), result.invalid_rows)
 
 
 def test_parser_reads_trades_and_collects_bad_rows() -> None:
@@ -79,7 +88,8 @@ def test_replay_is_chronological_and_rejects_an_oversell() -> None:
     plan = plan_trades(rows, {}, {}, [], derive=False)
 
     [position] = plan.positions
-    assert (position.quantity, position.average_price) == (15, pytest.approx(2500 / 15))
+    assert position.quantity == 15
+    assert position.average_price == pytest.approx(2500 / 15)
     assert [r.row_number for r in plan.rejected] == [5]
     assert "only 10 held" in plan.rejected[0].reason
     assert [t.trade_date for t in plan.trades] == ["2024-01-01", "2024-02-01", "2024-03-01"]
@@ -178,7 +188,10 @@ def test_overlapping_files_import_cleanly(world: World) -> None:
     result = world.imports.commit(world.alice, preview.import_id)
 
     assert (result.trades_added, result.duplicates_skipped) == (1, 1)
-    assert world.held() == {"AAPL": (10, pytest.approx(140))}
+    held = world.held()
+    assert list(held) == ["AAPL"]
+    assert held["AAPL"][0] == 10
+    assert held["AAPL"][1] == pytest.approx(140)
 
 
 def test_the_same_trades_file_is_refused_twice(world: World) -> None:
@@ -199,6 +212,9 @@ def test_per_transaction_account_records_an_opening_balance(world: World) -> Non
     preview = world.imports.preview(world.alice, world.isa, "trades", FILE_ONE.encode())
     world.imports.commit(world.alice, preview.import_id)
 
-    assert world.held() == {"AAPL": (11, pytest.approx(1250 / 15))}
+    held = world.held()
+    assert list(held) == ["AAPL"]
+    assert held["AAPL"][0] == 11
+    assert held["AAPL"][1] == pytest.approx(1250 / 15)
     again = world.imports.preview(world.alice, world.isa, "trades", FILE_TWO.encode())
     assert [t.dedup_key for t in again.duplicates] == ["id:b"]

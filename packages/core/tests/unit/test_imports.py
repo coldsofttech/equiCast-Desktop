@@ -1,4 +1,5 @@
 import io
+from typing import NamedTuple, cast
 
 import pytest
 
@@ -6,15 +7,22 @@ from equicast.imports import (
     PRESETS,
     AveragePriceRow,
     ImportParseError,
+    InvalidRow,
     parse_average_price_csv,
     plan_average_positions,
 )
 
 
-def _parse(text: str | bytes):
-    return parse_average_price_csv(
+class Parsed(NamedTuple):
+    rows: list[AveragePriceRow]
+    invalid_rows: list[InvalidRow]
+
+
+def _parse(text: str | bytes) -> Parsed:
+    result = parse_average_price_csv(
         io.BytesIO(text) if isinstance(text, bytes) else io.StringIO(text)
     )
+    return Parsed(cast("list[AveragePriceRow]", list(result.rows)), result.invalid_rows)
 
 
 def test_parses_rows_and_normalises_headers_and_currency() -> None:

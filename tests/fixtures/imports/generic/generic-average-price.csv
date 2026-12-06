@@ -1,0 +1,9 @@
+ticker,no_of_shares,average_price,currency
+AAPL,10,150.25,USD
+MSFT,5,310.40,USD
+VOD.L,500,72.5,GBX
+VWRL.L,25,98.12,GBP
+AAPL,5,170.00,USD
+TSLA,0,200,USD
+NVDA,abc,450,USD
+,3,10,USD
