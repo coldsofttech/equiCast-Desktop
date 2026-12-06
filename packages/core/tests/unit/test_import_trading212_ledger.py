@@ -9,6 +9,7 @@ from equicast import (
     HoldingStore,
     ImportStore,
     UserStore,
+    ValidationError,
 )
 from equicast.db import Database, ImportRepository
 from equicast.security import passwords as password_module
@@ -126,3 +127,41 @@ def test_a_sell_larger_than_the_ledger_holds_on_its_date_is_rejected(world: Worl
     assert [
         (r.ticker, "held" in r.reason) for r in preview.invalid_rows if "sells" in r.reason
     ] == [("AAPL", True)]
+
+
+def test_a_positions_file_is_refused_in_a_per_transaction_account(world: World) -> None:
+    csv = b"ticker,no_of_shares,average_price\nAAPL,2,100\n"
+
+    with pytest.raises(ValidationError, match="per transaction"):
+        world.imports.preview(world.alice, world.isa, "average_price", csv)
+    with pytest.raises(ValidationError, match="per transaction"):
+        world.imports.preview(world.alice, world.isa, "auto", csv)
+    assert world.held() == {}
+
+
+def test_a_positions_preview_is_not_committed_after_switching_to_per_transaction(
+    tmp_path: Path,
+) -> None:
+    world = World(tmp_path / "switch.db")
+    with Database(tmp_path / "switch.db").engine.begin() as connection:
+        connection.execute(text("UPDATE users SET transaction_type = 'average_cost'"))
+    csv = b"ticker,no_of_shares,average_price\nAAPL,2,100\n"
+    preview = world.imports.preview(world.alice, world.isa, "average_price", csv)
+    with Database(tmp_path / "switch.db").engine.begin() as connection:
+        connection.execute(text("UPDATE users SET transaction_type = 'per_transaction'"))
+
+    with pytest.raises(ValidationError, match="per transaction"):
+        world.imports.commit(world.alice, preview.import_id)
+
+    assert world.held() == {}
+
+
+def test_a_trades_file_says_it_is_folded_only_in_an_average_cost_account(tmp_path: Path) -> None:
+    world = World(tmp_path / "notes.db")
+    per_transaction = world.imports.preview(world.alice, world.isa, "trading212", Y2023, _search)
+    with Database(tmp_path / "notes.db").engine.begin() as connection:
+        connection.execute(text("UPDATE users SET transaction_type = 'average_cost'"))
+    average = world.imports.preview(world.alice, world.isa, "trading212", Y2023, _search)
+
+    assert per_transaction.notes == []
+    assert [n.startswith("Your transaction type is average cost") for n in average.notes] == [True]

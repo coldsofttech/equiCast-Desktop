@@ -7,7 +7,7 @@ import { previewImport } from '../../../api/accounts/index.js';
  * @param {string} content
  */
 function genericSource(content) {
-  const header = content.replace(/^﻿/, '').split(/\r?\n/, 1)[0] ?? '';
+  const header = content.replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0] ?? '';
   const columns = header.split(',').map((name) => name.trim().toLowerCase());
   return columns.includes('date') && columns.includes('type') ? 'trades' : 'average_price';
 }

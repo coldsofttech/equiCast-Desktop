@@ -118,6 +118,10 @@ class ImportPreviewResponse(BaseModel):
     corporate_actions: list[ImportCorporateActionResponse] = Field(
         description="Splits and the like on an imported instrument, which change a share count."
     )
+    notes: list[str] = Field(
+        default_factory=list,
+        description="What the file will do in this account that you might not expect.",
+    )
 
 
 class ImportCommitResponse(BaseModel):

@@ -89,6 +89,11 @@ const instrument = (source_ticker, symbol, match, extra = {}) => ({
   ...extra,
 });
 
+const found = [
+  { symbol: 'VUSA.AS', exchange: 'AMS', name: 'Vanguard S&P 500', quote_type: 'ETF' },
+  { symbol: 'VUSA.DE', exchange: 'GER', name: 'Vanguard S&P 500', quote_type: 'ETF' },
+];
+
 const t212 = {
   ...preview,
   source: 'trading212',
@@ -129,10 +134,12 @@ describe('ImportReview with a Trading 212 file', () => {
 
   it('imports an unmatched instrument once it has a symbol', async () => {
     renderReview(t212);
+    instruments.searchMarket.mockResolvedValue(found);
     const user = userEvent.setup();
     const button = await screen.findByRole('button', { name: 'Import 1 position' });
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Matches for VUSA' }), 'VUSA.AS');
+    await user.type(screen.getByRole('textbox', { name: 'Symbol for VUSA' }), '{Enter}');
+    await user.click(await screen.findByRole('button', { name: /VUSA\.AS/ }));
     expect(screen.getByRole('button', { name: 'Import 2 positions' })).toBe(button);
     await user.click(button);
 
@@ -160,14 +167,15 @@ describe('ImportReview with a Trading 212 file', () => {
   });
 
   it('finds matches in the market', async () => {
-    instruments.searchMarket.mockResolvedValue([{ symbol: 'VUSA.L' }, { symbol: 'VUSA.DE' }]);
+    instruments.searchMarket.mockResolvedValue(found);
     renderReview(t212);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: 'Find VUSA' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Symbol for VUSA' }), '{Enter}');
 
+    // An empty box searches for the ISIN.
     expect(instruments.searchMarket).toHaveBeenCalledWith('IE00B3XXRP09');
-    expect(await screen.findByRole('option', { name: 'VUSA.DE' })).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: /Matches for/ })).toHaveTextContent('VUSA.DE');
   });
 
   it('shows a failed search', async () => {
@@ -175,9 +183,20 @@ describe('ImportReview with a Trading 212 file', () => {
     renderReview(t212);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: 'Find VUSA' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Symbol for VUSA' }), '{Enter}');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('offline');
+  });
+
+  it('shows what the file will do in this account', async () => {
+    renderReview({
+      ...t212,
+      notes: ['Your transaction type is average cost, so trades are folded.'],
+    });
+
+    expect(await screen.findByRole('note')).toHaveTextContent(
+      'Your transaction type is average cost',
+    );
   });
 
   it('hides the instruments of a file that is already market symbols', async () => {

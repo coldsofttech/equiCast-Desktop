@@ -191,6 +191,21 @@ def test_settings_can_be_updated(client: TestClient, make_user: Callable[..., An
     assert {key: body[key] for key in SETTINGS} == SETTINGS
 
 
+def test_the_transaction_type_cannot_change_while_shares_are_held(
+    client: TestClient, make_user: Callable[..., Any], stores: Any
+) -> None:
+    user = make_user()
+    account = stores.accounts.create(user.id, "ISA", "ISA")
+    stores.holdings.add(user.id, account.id, "AAPL", quantity=2, average_price=10)
+
+    response = client.put(url(user.id, "/settings"), json=SETTINGS)
+
+    assert response.status_code == 422
+    assert "transaction type cannot be changed" in response.json()["detail"]
+    same_type = {**SETTINGS, "transaction_type": "average_cost"}
+    assert client.put(url(user.id, "/settings"), json=same_type).status_code == 200
+
+
 def test_settings_have_defaults_for_the_market_part(
     client: TestClient, make_user: Callable[..., Any]
 ) -> None:

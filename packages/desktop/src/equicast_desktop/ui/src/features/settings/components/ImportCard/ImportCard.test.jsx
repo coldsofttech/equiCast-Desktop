@@ -1,4 +1,5 @@
 import { StrictMode } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 import { render, screen } from '@testing-library/react';
@@ -15,7 +16,9 @@ vi.mock('../../../../api/accounts/index.js', () => api);
 function renderCard() {
   return render(
     <StrictMode>
-      <ImportCard user={{ id: 1 }} />
+      <MemoryRouter>
+        <ImportCard user={{ id: 1 }} />
+      </MemoryRouter>
     </StrictMode>,
   );
 }

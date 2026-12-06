@@ -36,7 +36,12 @@ router = APIRouter(prefix="/users/{user_id}", tags=["imports"])
 PREVIEW_ERRORS: dict[int | str, dict[str, Any]] = {
     status.HTTP_404_NOT_FOUND: {"description": "No such account."},
     status.HTTP_409_CONFLICT: {"description": "The file was already imported into the account."},
-    status.HTTP_422_UNPROCESSABLE_CONTENT: {"description": "Unknown source or unreadable file."},
+    status.HTTP_422_UNPROCESSABLE_CONTENT: {
+        "description": (
+            "Unknown source, unreadable file, or a file of positions while your transaction type "
+            "is per transaction."
+        )
+    },
 }
 COMMIT_ERRORS: dict[int | str, dict[str, Any]] = {
     status.HTTP_404_NOT_FOUND: {"description": "No such import, or it has expired."},
@@ -123,6 +128,10 @@ def preview_import(
     so a wrong or missing one can be corrected at commit. Rows that are not trades are counted in
     `skipped`, and a split or similar on an imported instrument is in `corporate_actions`.
 
+    A file of positions is refused (422) when your transaction type is per transaction. A file of
+    trades is accepted in either; with average cost, `notes` says the trades are folded into one
+    position per holding.
+
     A trades file is replayed by date: the positions are what the trades leave, `duplicates` are
     trades already imported, and a sell larger than the quantity held on its date is listed in
     `invalid_rows`.
@@ -151,6 +160,7 @@ def preview_import(
         instruments=[_instrument(instrument) for instrument in preview.instruments],
         skipped=preview.skipped,
         corporate_actions=[_corporate_action(action) for action in preview.corporate_actions],
+        notes=preview.notes,
     )
 
 

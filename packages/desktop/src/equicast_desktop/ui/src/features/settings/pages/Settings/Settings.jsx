@@ -137,6 +137,11 @@ export function Settings({ user, onSaved }) {
       </h2>
       <h1 className="page-title">Your settings</h1>
       <p className="muted">Choose how equiCast shows and works out your numbers.</p>
+      {error && (
+        <p className="login-error" role="alert">
+          {error}
+        </p>
+      )}
       <div className="settings-layout">
         <form className="settings-main" onSubmit={submit}>
           <div className="settings-pair">
@@ -211,11 +216,6 @@ export function Settings({ user, onSaved }) {
               </label>
             </div>
           </div>
-          {error && (
-            <p className="login-error" role="alert">
-              {error}
-            </p>
-          )}
           <div className="profile-actions">
             <button type="submit" className="login-submit profile-save" disabled={busy}>
               Save changes

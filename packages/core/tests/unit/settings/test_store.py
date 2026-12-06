@@ -182,3 +182,62 @@ def test_the_store_validates_with_the_two_validators(
     monkeypatch.setattr(choices, "validate_market", lambda s: seen.append("market"))
     world.settings.update(world.alice, CHANGED_GENERAL, CHANGED_MARKET)
     assert seen == ["general", "market"]
+
+
+def _with_shares(world: World, quantity: float) -> int:
+    from equicast.accounts import AccountStore
+    from equicast.holdings import HoldingStore
+
+    account = AccountStore(world.path).create(world.alice, "ISA", "ISA").id
+    HoldingStore(world.path).add(world.alice, account, "AAPL", quantity=quantity, average_price=10)
+    return account
+
+
+def test_the_transaction_type_is_locked_while_an_account_holds_shares(world: World) -> None:
+    _with_shares(world, 2)
+
+    with pytest.raises(ValidationError, match="transaction type cannot be changed"):
+        world.settings.update(world.alice, CHANGED_GENERAL, CHANGED_MARKET)
+
+    assert world.users.authenticate("alice", "correct horse").transaction_type == "average_cost"
+
+
+def test_other_settings_may_change_while_shares_are_held(world: World) -> None:
+    _with_shares(world, 2)
+    same_type = dataclasses.replace(CHANGED_GENERAL, transaction_type="average_cost")
+
+    user = world.settings.update(world.alice, same_type, CHANGED_MARKET)
+
+    assert (user.currency, user.transaction_type) == ("USD", "average_cost")
+
+
+def test_the_transaction_type_is_locked_by_shares_held_in_a_pie(world: World) -> None:
+    from equicast.pies import PieStore
+
+    account = _with_shares(world, 4)
+    pies = PieStore(world.path)
+    pie = pies.add(world.alice, account, "Growth")
+    pies.import_holding(world.alice, account, pie.id, "AAPL", 100)
+
+    with pytest.raises(ValidationError, match="transaction type cannot be changed"):
+        world.settings.update(world.alice, CHANGED_GENERAL, CHANGED_MARKET)
+
+
+def test_the_transaction_type_changes_when_nothing_is_held(world: World) -> None:
+    _with_shares(world, 0)
+
+    user = world.settings.update(world.alice, CHANGED_GENERAL, CHANGED_MARKET)
+
+    assert user.transaction_type == "per_transaction"
+
+
+def test_another_users_shares_do_not_lock_the_transaction_type(world: World) -> None:
+    from equicast.accounts import AccountStore
+    from equicast.holdings import HoldingStore
+
+    account = AccountStore(world.path).create(world.bob, "ISA", "ISA").id
+    HoldingStore(world.path).add(world.bob, account, "AAPL", quantity=3, average_price=10)
+
+    user = world.settings.update(world.alice, CHANGED_GENERAL, CHANGED_MARKET)
+
+    assert user.transaction_type == "per_transaction"

@@ -262,3 +262,44 @@ def test_a_mapping_for_a_ticker_not_in_the_file_is_refused(
 
     assert response.status_code == 422
     assert holdings(client, ids) == {}
+
+
+# --- cost basis ---------------------------------------------------------------------------------
+
+
+def set_transaction_type(stores: Any, value: str) -> None:
+    from equicast.db import Database
+    from sqlalchemy import text
+
+    with Database(stores.path).engine.begin() as connection:
+        connection.execute(text("UPDATE users SET transaction_type = :value"), {"value": value})
+
+
+def test_a_trades_file_in_an_average_cost_account_carries_a_note(
+    client: TestClient, ids: tuple[int, int]
+) -> None:
+    body = client.post(preview_url(ids), json={"source": "trades", "content": TRADES}).json()
+
+    assert [n.startswith("Your transaction type is average cost") for n in body["notes"]] == [True]
+    assert preview(client, ids).json()["notes"] == []
+
+
+def test_a_positions_file_is_unprocessable_in_a_per_transaction_account(
+    client: TestClient, ids: tuple[int, int], stores: Any
+) -> None:
+    set_transaction_type(stores, "per_transaction")
+
+    response = preview(client, ids)
+
+    assert response.status_code == 422
+    assert "per transaction" in response.json()["detail"]
+
+
+def test_a_trades_file_in_a_per_transaction_account_has_no_note(
+    client: TestClient, ids: tuple[int, int], stores: Any
+) -> None:
+    set_transaction_type(stores, "per_transaction")
+
+    body = client.post(preview_url(ids), json={"source": "trades", "content": TRADES}).json()
+
+    assert body["notes"] == []

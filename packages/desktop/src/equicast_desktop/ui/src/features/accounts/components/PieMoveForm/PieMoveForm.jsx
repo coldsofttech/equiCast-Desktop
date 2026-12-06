@@ -123,7 +123,9 @@ export function PieMoveForm({ mode, options, instruments = {}, onSubmit }) {
                 aria-pressed={item.symbol === symbol}
                 onClick={() => chooseSymbol(item.symbol)}
               >
-                <InstrumentLabel instrument={{ symbol: item.symbol, ...instruments[item.symbol] }} />
+                <InstrumentLabel
+                  instrument={{ symbol: item.symbol, ...instruments[item.symbol] }}
+                />
                 <span className="muted pie-move-held">{shares(item.quantity)}</span>
               </button>
             </li>
@@ -174,11 +176,7 @@ export function PieMoveForm({ mode, options, instruments = {}, onSubmit }) {
         </p>
       )}
       <div className="profile-actions">
-        <button
-          type="submit"
-          className="login-submit profile-save"
-          disabled={busy || !valid}
-        >
+        <button type="submit" className="login-submit profile-save" disabled={busy || !valid}>
           {importing ? 'Import into pie' : 'Export to account'}
         </button>
       </div>

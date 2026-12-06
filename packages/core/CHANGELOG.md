@@ -6,6 +6,8 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- Changing the transaction type is refused while any of the user's accounts, or a pie in one, holds shares.
+- A file of positions is refused when the user's transaction type is per transaction, and a trades preview notes when trades are folded into an average cost.
 - Moving a holding into or out of a pie accepts a percentage with up to 8 decimals, so fractional share counts move exactly.
 - A Trading 212 export imported into a per-transaction account becomes one entry per trade, rebuilds the position by date whatever order files arrive in, and adds nothing when imported again.
 - Importing a Trading 212 History export, replayed by date into the account, with deposits, dividends and other rows counted and splits and similar flagged.

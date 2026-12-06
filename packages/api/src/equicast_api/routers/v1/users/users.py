@@ -123,11 +123,19 @@ def update_profile(user_id: UserId, body: ProfileUpdate, users: Users) -> UserRe
     summary="Update settings",
     responses={
         status.HTTP_404_NOT_FOUND: {"description": "No such user."},
-        status.HTTP_422_UNPROCESSABLE_CONTENT: {"description": "Unsupported choice."},
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+            "description": (
+                "Unsupported choice, or a new transaction type while an account holds shares."
+            )
+        },
     },
 )
 def update_settings(user_id: UserId, body: SettingsUpdate, settings: Settings) -> UserResponse:
-    """Change the currency, transaction type and tax details of an account."""
+    """Change the currency, transaction type and tax details of an account.
+
+    The transaction type cannot change while any of the user's accounts, or a pie in one, holds
+    shares.
+    """
     from equicast import GeneralSettings, MarketSettings, UnknownUserError
 
     try:

@@ -53,6 +53,18 @@ PREVIEW_SECONDS = 15 * 60
 #: Where a symbol the user typed came from, in ``ImportInstrument.match``.
 MANUAL = "manual"
 
+#: Shown with a trades file in an average-cost account, whose trades become one position.
+AVERAGE_COST_NOTE = (
+    "Your transaction type is average cost, so these trades are folded into one position per "
+    "holding. They are not kept as separate entries."
+)
+#: Why a positions file is refused in a per-transaction account.
+POSITIONS_REFUSED = (
+    "Your transaction type is per transaction, so a file of positions cannot be imported. "
+    "Import a file of trades instead, or change your transaction type to average cost "
+    "(possible only while no account holds shares)."
+)
+
 __all__ = [
     "MANUAL",
     "MAX_FILE_BYTES",
@@ -290,6 +302,7 @@ class ImportPreview:
     and a sell that cannot be covered is in ``invalid_rows``. ``instruments`` are the file's
     tickers and the symbols they map to, ``skipped`` counts the rows that are not trades by their
     action, and ``corporate_actions`` are splits and the like on an instrument being imported.
+    ``notes`` say what the file will do in this account that the user might not expect.
     """
 
     import_id: str
@@ -303,6 +316,7 @@ class ImportPreview:
     instruments: list[ImportInstrument] = field(default_factory=list)
     skipped: dict[str, int] = field(default_factory=dict)
     corporate_actions: list[CorporateAction] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -381,8 +395,9 @@ class ImportStore:
         the instrument without one rather than failing the preview.
 
         Raises:
-            ValidationError: If the source is unknown or the file is too large, too long or
-                unreadable (``ImportParseError``).
+            ValidationError: If the source is unknown, the file is too large, too long or
+                unreadable (``ImportParseError``), or it is a file of positions and the user's
+                transaction type is per transaction.
             UnknownAccountError: If the user has no account with this id.
             DuplicateImportError: If the file was already imported into the account.
         """
@@ -402,6 +417,9 @@ class ImportStore:
             raise ValidationError(f"the file must be at most {MAX_FILE_BYTES // 1024 // 1024} MB")
         if self._accounts.find(user_id, account_id) is None:
             raise UnknownAccountError("account not found")
+        per_transaction = self._per_transaction(user_id)
+        if per_transaction and provider.kind == "positions":
+            raise ValidationError(POSITIONS_REFUSED)
         file_hash = hashlib.sha256(content).hexdigest()
         if self._imports.has_batch(account_id, source, file_hash):
             raise DuplicateImportError("this file was already imported into this account")
@@ -453,6 +471,7 @@ class ImportStore:
                 instruments,
                 result.skipped,
                 warnings,
+                [] if per_transaction else [AVERAGE_COST_NOTE],
             )
         invalid.sort(key=lambda row: row.row_number)
         return ImportPreview(
@@ -508,6 +527,8 @@ class ImportStore:
         if pending is None or pending.user_id != user_id:
             raise UnknownImportError("import not found or expired")
 
+        if PROVIDERS[pending.source].kind == "positions" and self._per_transaction(user_id):
+            raise ValidationError(POSITIONS_REFUSED)
         instruments = self._override(pending.instruments, mappings or {})
         rows = _with_symbols(pending.rows, instruments)
         if tickers is not None:
@@ -618,17 +639,20 @@ class ImportStore:
         if keep:
             self._mapper.save(user_id, _mapping_source(source), keep)
 
+    def _per_transaction(self, user_id: int) -> bool:
+        user = self._users.find_by_id(user_id)
+        return user is not None and user.transaction_type == "per_transaction"
+
     def _plan_trades(
         self, user_id: int, account_id: int, rows: Sequence[AveragePriceRow | TradeRow]
     ) -> TradePlan:
         trades = [row for row in rows if isinstance(row, TradeRow)]
-        user = self._users.find_by_id(user_id)
         return plan_trades(
             trades,
             self._held(account_id),
             self._imports.ledger(account_id),
             self._imports.known_trades(account_id),
-            derive=user is not None and user.transaction_type == "per_transaction",
+            derive=self._per_transaction(user_id),
         )
 
     def _held(self, account_id: int) -> dict[str, tuple[float, float]]:

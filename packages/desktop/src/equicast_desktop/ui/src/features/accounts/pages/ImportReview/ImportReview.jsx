@@ -222,7 +222,7 @@ export function ImportReview({ user }) {
     /** @type {{ import_id: string, source?: string, kind?: string,
      *   positions: Position[], trades?: Trade[], duplicates?: Trade[], invalid_rows: InvalidRow[],
      *   instruments?: Instrument[], skipped?: Record<string, number>,
-     *   corporate_actions?: CorporateAction[] } | undefined} */ (state?.preview);
+     *   corporate_actions?: CorporateAction[], notes?: string[] } | undefined} */ (state?.preview);
   // The symbol typed for a file ticker; a ticker left out keeps the one the preview suggested.
   const [symbols, setSymbols] = useState(/** @type {Record<string, string>} */ ({}));
   const [instrumentsOpen, setInstrumentsOpen] = useState(true);
@@ -250,6 +250,7 @@ export function ImportReview({ user }) {
   const instruments = useMemo(() => preview?.instruments ?? [], [preview]);
   const skipped = Object.entries(preview?.skipped ?? {});
   const corporateActions = preview?.corporate_actions ?? [];
+  const notes = preview?.notes ?? [];
   // A file of market symbols needs no mapping, so the table only appears when there is something
   // to check: a broker's tickers, or a symbol that was saved or chosen.
   const mapped = preview?.source === 'trading212' || instruments.some((i) => i.match !== 'ticker');
@@ -417,6 +418,11 @@ export function ImportReview({ user }) {
           {error}
         </p>
       )}
+      {notes.map((note) => (
+        <p key={note} className="muted" role="note">
+          {note}
+        </p>
+      ))}
       {corporateActions.length > 0 && (
         <p className="login-error" role="status">
           Your file has {corporateActions.length === 1 ? 'a corporate action' : 'corporate actions'}{' '}

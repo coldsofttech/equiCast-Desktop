@@ -17,6 +17,17 @@ Steps 1 to 4: a CSV of positions (`average_price` source), of dated trades (`tra
 
 Header names are matched case-insensitively. The file must be UTF-8 (a BOM is fine). Blank lines are skipped. A missing required column or a file that is not UTF-8 refuses the whole file (`ImportParseError`, 422); any other bad row is left out and listed with its row number and reason, and never stops the rest.
 
+## Which file goes into which account
+
+The user's **transaction type** decides:
+
+| File | Average cost | Per transaction |
+| --- | --- | --- |
+| Positions (`average_price`) | Accepted | **Refused** (422): a position has no trades to keep, so the user is told to import trades or switch to average cost |
+| Trades (`trades`, `trading212`) | Accepted, with a note in the review that the trades are folded into one position per holding | Accepted, one ledger entry per trade |
+
+The transaction type itself cannot be changed while any of the user's accounts, or a pie in one, holds shares (`SettingsRepository.update`, 422), so a user with holdings cannot switch modes to get a file in; they would have to sell or remove the shares first. The refusal is checked at preview and again at commit, in case the setting changed in between. The note is `ImportPreview.notes`, returned by the API as `notes` and shown in the review.
+
 ## The trades file
 
 | Column | Required | Notes |

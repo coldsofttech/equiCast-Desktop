@@ -1,7 +1,7 @@
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PieDetail } from './PieDetail.jsx';
 
@@ -145,7 +145,7 @@ describe('PieDetail', () => {
     api.importIntoPie.mockResolvedValue([{ ...inPie, quantity: 3 }]);
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Import' }));
-    expect(await screen.findByRole('combobox', { name: 'Holding' })).toHaveValue('AAPL');
+    expect(await screen.findByRole('button', { name: /AAPL/, pressed: true })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Import into pie' }));
     expect(api.importIntoPie).toHaveBeenCalledWith(1, 7, 3, { symbol: 'AAPL', percent: 100 });
     expect(await screen.findByText(/^3 shares/)).toBeInTheDocument();
@@ -156,8 +156,8 @@ describe('PieDetail', () => {
     api.exportFromPie.mockResolvedValue([empty]);
     renderPage();
     await user.click(await screen.findByRole('button', { name: 'Export' }));
-    const holdingSelect = await screen.findByRole('combobox', { name: 'Holding' });
-    expect(holdingSelect.querySelectorAll('option')).toHaveLength(1);
+    const holdings = await screen.findByRole('list', { name: 'Holdings' });
+    expect(within(holdings).getAllByRole('listitem')).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Export to account' }));
     expect(api.exportFromPie).toHaveBeenCalledWith(1, 7, 3, { symbol: 'AAPL', percent: 100 });
   });
