@@ -8,11 +8,12 @@
  * @property {number} high
  * @property {number} low
  * @property {number} close
+ * @property {number} [invested] What the position cost, for a series of a pie's value.
  */
 
 /**
  * Turns the history API's parallel lists into one object per trading day.
- * @param {{ dates: string[], open: number[], high: number[], low: number[], close: number[] }} history
+ * @param {{ dates: string[], open: number[], high: number[], low: number[], close: number[], invested?: number[] }} history
  * @returns {Bar[]}
  */
 export function toBars(history) {
@@ -23,6 +24,7 @@ export function toBars(history) {
     high: history.high[i],
     low: history.low[i],
     close: history.close[i],
+    ...(history.invested ? { invested: history.invested[i] } : {}),
   }));
 }
 
@@ -39,7 +41,7 @@ export function stampLabel(time) {
 
 /**
  * Turns the intraday API's parallel lists into one object per hourly bar.
- * @param {{ times: string[], open: number[], high: number[], low: number[], close: number[] }} intraday
+ * @param {{ times: string[], open: number[], high: number[], low: number[], close: number[], invested?: number[] }} intraday
  * @returns {Bar[]}
  */
 export function toIntradayBars(intraday) {
@@ -52,6 +54,7 @@ export function toIntradayBars(intraday) {
       high: intraday.high[i],
       low: intraday.low[i],
       close: intraday.close[i],
+      ...(intraday.invested ? { invested: intraday.invested[i] } : {}),
     };
   });
 }
@@ -197,6 +200,7 @@ export function aggregate(bars, max) {
       high: Math.max(...run.map((bar) => bar.high)),
       low: Math.min(...run.map((bar) => bar.low)),
       close: end.close,
+      ...(end.invested === undefined ? {} : { invested: end.invested }),
     });
   }
   return out;

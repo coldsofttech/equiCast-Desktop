@@ -153,6 +153,10 @@
   vertical-align: middle;
 }
 
+.chart-dash-invested {
+  border-top-color: #94a3b8;
+}
+
 .chart-dash-average {
   border-top-color: #f5b544;
 }
@@ -207,6 +211,12 @@
   stroke: #38bdf8;
   stroke-dasharray: 5 4;
   opacity: 0.7;
+}
+
+.chart-invested-line {
+  stroke: #94a3b8;
+  stroke-dasharray: 5 4;
+  opacity: 0.8;
 }
 
 .chart-average-line {

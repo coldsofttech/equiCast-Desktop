@@ -18,6 +18,8 @@ const { modes: MODES } = config.charts.price;
  * @param {(period: string) => void} props.onPeriod Called with the chosen period.
  * @param {(item: any) => void} props.onPick Called with the instrument chosen to compare against.
  * @param {() => void} props.onClear Stops comparing.
+ * @param {string[]} [props.modes] The chart types to offer.
+ * @param {import('react').ReactNode} [props.comparePicker] Replaces the instrument search as what picks the comparison.
  */
 export function PriceToolbar({
   comparing,
@@ -31,6 +33,8 @@ export function PriceToolbar({
   onPeriod,
   onPick,
   onClear,
+  modes = MODES,
+  comparePicker = null,
 }) {
   return (
     <>
@@ -49,7 +53,7 @@ export function PriceToolbar({
         ) : (
           <>
             <div className="chart-modes" role="group" aria-label="Chart type">
-              {MODES.map((name) => (
+              {modes.map((name) => (
                 <button
                   key={name}
                   type="button"
@@ -60,7 +64,8 @@ export function PriceToolbar({
                 </button>
               ))}
             </div>
-            {!hourlyPeriod && <CompareSearch instrumentType={instrumentType} onPick={onPick} />}
+            {!hourlyPeriod &&
+              (comparePicker ?? <CompareSearch instrumentType={instrumentType} onPick={onPick} />)}
           </>
         )}
       </div>

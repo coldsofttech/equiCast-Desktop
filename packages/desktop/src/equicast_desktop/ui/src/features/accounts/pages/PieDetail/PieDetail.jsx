@@ -31,6 +31,7 @@ import {
 } from '../../utils/sortHoldings.js';
 import { EmptyState } from '../../../../shared/components/EmptyState/EmptyState.jsx';
 import { HoldingCard } from '../../../../shared/components/HoldingCard/HoldingCard.jsx';
+import { PieValueChart } from '../../components/PieValueChart/PieValueChart.jsx';
 
 /**
  * @typedef {{ id: number, name: string, description: string, icon: string }} Pie
@@ -49,7 +50,7 @@ const percent = (value, suffix = '%') => (value === null ? '—' : `${value.toFi
  * One pie: its holdings with each target allocation, actual weight and drift. Read-only.
  *
  * @param {object} props
- * @param {{ id: number, currency?: string }} props.user
+ * @param {{ id: number, currency?: string, live_refresh_minutes?: number, default_period?: string }} props.user
  * @param {boolean} [props.balancesHidden]
  */
 export function PieDetail({ user, balancesHidden = false }) {
@@ -312,6 +313,10 @@ export function PieDetail({ user, balancesHidden = false }) {
           { label: 'Income / dividends', value: balancesHidden ? hidden : money(0) },
         ]}
       />
+
+      {pie && !editing && (
+        <PieValueChart user={user} accountId={accountId} pieId={pieId} pieName={pie.name} />
+      )}
 
       <section aria-labelledby="pie-holdings-title">
         <div className="account-section-heading">

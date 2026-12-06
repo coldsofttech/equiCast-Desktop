@@ -13,6 +13,9 @@ import { change, price } from './priceFormat.js';
  * @param {number} [props.current] Current price, shown when not comparing.
  * @param {number | null} [props.average] Average price paid, shown when not comparing.
  * @param {string} [props.currency] Currency the prices are quoted in; plain numbers when absent.
+ * @param {boolean} [props.showCurrent] Whether to show the current figure.
+ * @param {string} [props.currentLabel] What the current figure is called.
+ * @param {number | null} [props.invested] What the position cost, shown as a dashed blue line when not comparing.
  */
 export function PriceLegend({
   name,
@@ -24,8 +27,12 @@ export function PriceLegend({
   current,
   average = null,
   currency,
+  showCurrent = true,
+  currentLabel = 'Current price',
+  invested = null,
 }) {
-  const money = (/** @type {number} */ value) => (currency ? formatPrice(value, currency) : price(value));
+  const money = (/** @type {number} */ value) =>
+    currency ? formatPrice(value, currency) : price(value);
   return (
     <p className="chart-legend">
       <span className="chart-dot chart-dot-main" />
@@ -42,9 +49,16 @@ export function PriceLegend({
           <span className="muted">cumulative</span>
         </>
       ) : (
+        showCurrent && (
+          <span className="chart-current">
+            <span className="chart-dash" /> {currentLabel}:{' '}
+            <strong>{current === undefined ? '–' : money(current)}</strong>
+          </span>
+        )
+      )}
+      {!comparing && invested !== null && (
         <span className="chart-current">
-          <span className="chart-dash" /> Current price:{' '}
-          <strong>{current === undefined ? '–' : money(current)}</strong>
+          <span className="chart-dash chart-dash-invested" /> Invested: <strong>{money(invested)}</strong>
         </span>
       )}
       {!comparing && average !== null && (

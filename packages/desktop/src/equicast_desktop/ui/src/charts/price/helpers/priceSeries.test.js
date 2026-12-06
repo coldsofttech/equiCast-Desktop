@@ -198,3 +198,25 @@ describe('dateLabel', () => {
     expect(dateLabel(time, 1)).toMatch(/\d/);
   });
 });
+
+describe('value series', () => {
+  it('keeps what a position cost on daily and intraday bars', () => {
+    const body = { open: [1], high: [1], low: [1], close: [1], invested: [7] };
+    expect(toBars({ ...body, dates: ['2024-01-02'] })[0].invested).toBe(7);
+    expect(toIntradayBars({ ...body, times: ['2024-01-02T10:00:00Z'] })[0].invested).toBe(7);
+    expect('invested' in toBars({ ...body, invested: undefined, dates: ['2024-01-02'] })[0]).toBe(false);
+  });
+
+  it('keeps the last cost of each merged run', () => {
+    const bars = [1, 2, 3, 4].map((n) => ({
+      date: String(n),
+      time: n,
+      open: n,
+      high: n,
+      low: n,
+      close: n,
+      invested: n * 10,
+    }));
+    expect(aggregate(bars, 2).map((bar) => bar.invested)).toEqual([20, 40]);
+  });
+});

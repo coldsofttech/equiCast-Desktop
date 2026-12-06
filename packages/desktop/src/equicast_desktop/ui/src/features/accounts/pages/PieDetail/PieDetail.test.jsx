@@ -17,6 +17,9 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('../../../../api/accounts/index.js', () => api);
 vi.mock('../../../../api/instruments/index.js', () => api);
+vi.mock('../../components/PieValueChart/PieValueChart.jsx', () => ({
+  PieValueChart: () => <p>Value chart</p>,
+}));
 
 const pie = { id: 3, name: 'Growth', description: 'Tech', icon: '' };
 const accountHolding = {
@@ -87,6 +90,13 @@ describe('PieDetail', () => {
     expect(screen.getByText(/^2 shares/)).toBeInTheDocument();
     expect(screen.getAllByText('£40.00').length).toBeGreaterThan(0);
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('shows the value chart between the summary and the holdings', async () => {
+    renderPage();
+    const chart = await screen.findByText('Value chart');
+    const holdings = screen.getByRole('heading', { name: 'Holdings' });
+    expect(chart.compareDocumentPosition(holdings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('shows a dash for a holding with no price, and looks up details the account lacks', async () => {

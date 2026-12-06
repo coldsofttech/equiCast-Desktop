@@ -18,7 +18,7 @@ import { MARGIN, STRIP_HEIGHT } from './priceLayout.js';
  * @param {import('./priceSeries.js').Bar[]} props.compareVisible Bars of the compared instrument.
  * @param {boolean} props.comparing Whether a comparison is plotted.
  * @param {boolean} props.candles Whether candles are drawn instead of a line.
- * @param {number} props.current Current price, drawn as a dashed line while in range.
+ * @param {number | null} [props.current] Current price, drawn as a dashed line; none when null.
  * @param {number | null} [props.average] Average price paid, drawn as a dashed line.
  * @param {number | null | undefined} props.hover Index of the bar under the pointer, if any.
  * @param {import('./priceSeries.js').Bar} props.shown The bar the hover marker sits on.
@@ -43,7 +43,7 @@ export function PriceSvg({
   compareVisible,
   comparing,
   candles,
-  current,
+  current = null,
   average = null,
   hover,
   shown,
@@ -57,6 +57,7 @@ export function PriceSvg({
   const {
     base,
     compareBase,
+    investedPath,
     value,
     min,
     max,
@@ -118,7 +119,7 @@ export function PriceSvg({
           {dateLabel(time, spanDays)}
         </text>
       ))}
-      {!comparing && !candles && (
+      {!comparing && !candles && current !== null && (
         <line
           className="chart-current-line"
           x1={MARGIN.left}
@@ -167,6 +168,7 @@ export function PriceSvg({
           ) : (
             <path className="chart-line chart-reveal" d={path(visible, base)} />
           )}
+          {investedPath && <path className="chart-invested-line" fill="none" d={investedPath} />}
           {compareVisible.length > 0 && (
             <path
               className="chart-line chart-line-compare chart-fade"

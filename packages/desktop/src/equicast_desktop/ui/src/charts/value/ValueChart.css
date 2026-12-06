@@ -1,0 +1,23 @@
+button.chart-compare-field {
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chart-compare-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chart-compare-menu .muted {
+  margin: 0.35rem 0.6rem 0.2rem;
+  font-size: 0.8rem;
+}
+
+.chart-compare-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}

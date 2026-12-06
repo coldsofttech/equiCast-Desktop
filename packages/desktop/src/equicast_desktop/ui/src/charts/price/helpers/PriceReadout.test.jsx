@@ -42,3 +42,18 @@ describe('PriceReadout', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('PriceReadout for a value series', () => {
+  it('shows the value and what it cost instead of open, high, low and close', () => {
+    const { container } = render(
+      <PriceReadout
+        {...single}
+        shown={{ ...shown, invested: 8 }}
+        format={(value) => `£${value}`}
+      />,
+    );
+    expect(container).toHaveTextContent('Value £11');
+    expect(container).toHaveTextContent('Invested £8');
+    expect(container).not.toHaveTextContent('O ');
+  });
+});

@@ -53,3 +53,18 @@ describe('PriceLegend', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('PriceLegend for a value series', () => {
+  it('names the current figure and shows what it cost', () => {
+    const { container } = render(
+      <PriceLegend {...single} currentLabel="Current value" invested={80} />,
+    );
+    expect(container).toHaveTextContent(`Current value: ${price(123.4)}`);
+    expect(container).toHaveTextContent(`Invested: ${price(80)}`);
+  });
+
+  it('hides the cost while comparing', () => {
+    const { container } = render(<PriceLegend {...compared} invested={80} />);
+    expect(container).not.toHaveTextContent('Invested');
+  });
+});

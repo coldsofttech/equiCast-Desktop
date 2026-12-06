@@ -40,6 +40,13 @@ export function buildGeometry({
   const value = (bar, origin) => (comparing ? bar.close / origin - 1 : bar.close);
   const lows = candles ? visible.map((bar) => bar.low) : visible.map((bar) => value(bar, base));
   const highs = candles ? visible.map((bar) => bar.high) : visible.map((bar) => value(bar, base));
+  const hasInvested = !comparing && !candles && visible.every((bar) => bar.invested !== undefined);
+  if (hasInvested) {
+    for (const bar of visible) {
+      lows.push(bar.invested ?? 0);
+      highs.push(bar.invested ?? 0);
+    }
+  }
   for (const bar of compareVisible) {
     lows.push(value(bar, compareBase));
     highs.push(value(bar, compareBase));
@@ -77,8 +84,15 @@ export function buildGeometry({
       )
       .join(' ');
 
+  const investedPath = hasInvested
+    ? visible
+        .map((bar, i) => `${i === 0 ? 'M' : 'L'}${x(bar.time).toFixed(1)} ${y(bar.invested ?? 0).toFixed(1)}`)
+        .join(' ')
+    : '';
+
   return {
     base,
+    investedPath,
     compareBase,
     value,
     min,

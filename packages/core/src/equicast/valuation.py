@@ -102,6 +102,16 @@ class Valuer:
             done = future.done() and future.exception() is None
             self._quotes[symbol] = future.result() if done else None
 
+    @property
+    def currency(self) -> str:
+        """Return the user's currency, which every value is in."""
+        return self._currency
+
+    def quoted_currency(self, symbol: str) -> str | None:
+        """Return the currency the symbol's market quotes in, or ``None`` if its price is unknown."""
+        quote = self._quote(symbol)
+        return None if quote is None else quote[1] or self._currency
+
     def price(self, symbol: str) -> float | None:
         """Return the symbol's price per unit in the user's currency, or ``None`` if unknown."""
         from equicast.imports import split_currency

@@ -117,3 +117,24 @@ describe('buildGeometry', () => {
     expect(geometry.xTicks[4]).toBe(2 * DAY_MS);
   });
 });
+
+describe('buildGeometry with a cost line', () => {
+  const withCost = (time, close, invested) => ({ ...bar(time, close), invested });
+
+  it('draws a cost path and stretches the axis to it', () => {
+    const geometry = buildGeometry(
+      options({ visible: [withCost(0, 100, 20), withCost(DAY_MS, 110, 20)] }),
+    );
+    expect(geometry.investedPath).toMatch(/^M.* L/);
+    expect(geometry.min).toBeLessThanOrEqual(20);
+  });
+
+  it('has no cost path for plain bars or while comparing', () => {
+    expect(buildGeometry(options()).investedPath).toBe('');
+    const visible = [withCost(0, 100, 20), withCost(DAY_MS, 110, 20)];
+    const comparing = buildGeometry(
+      options({ visible, compareVisible: visible, comparing: true }),
+    );
+    expect(comparing.investedPath).toBe('');
+  });
+});

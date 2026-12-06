@@ -56,7 +56,7 @@ if TYPE_CHECKING:
         TransactionPage,
         User,
     )
-    from equicast.pies import PieStore
+    from equicast.pies import PieHistory, PieStore
     from equicast.settings import AppSettingsStore, SettingsStore
     from equicast.ticker_mapping import TickerMapper
     from equicast.transactions import TransactionStore
@@ -94,6 +94,7 @@ __all__ = [
     "PieHolding",
     "PieHoldingInUseError",
     "PieNotEmptyError",
+    "PieHistory",
     "PieStore",
     "RecoveryNotSetError",
     "ResolvedIsin",
@@ -166,7 +167,7 @@ _EXPORTS = {
         "TransactionPage",
         "User",
     ),
-    "equicast.pies": ("PieStore",),
+    "equicast.pies": ("PieHistory", "PieStore"),
     "equicast.settings": ("AppSettingsStore", "SettingsStore"),
     "equicast.ticker_mapping": ("TickerMapper",),
     "equicast.transactions": ("TransactionStore",),

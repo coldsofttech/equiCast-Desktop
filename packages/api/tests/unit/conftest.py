@@ -12,6 +12,7 @@ from equicast import (
     HoldingStore,
     ImportStore,
     IsinStore,
+    PieHistory,
     PieStore,
     SettingsStore,
     TickerMapper,
@@ -38,6 +39,7 @@ from equicast_api.routers.v1.users.accounts.accounts import get_account_store
 from equicast_api.routers.v1.users.accounts.holdings import get_holding_store
 from equicast_api.routers.v1.users.accounts.transactions import get_transaction_store
 from equicast_api.routers.v1.users.accounts.imports import get_import_store
+from equicast_api.routers.v1.users.accounts.pie_history import get_pie_history
 from equicast_api.routers.v1.users.accounts.pies import get_pie_store
 from equicast_api.routers.v1.users.isin import get_isin_store
 from equicast_api.routers.v1.users.ticker_mappings import get_ticker_mapper
@@ -141,6 +143,7 @@ def stores(tmp_path: Path) -> SimpleNamespace:
         holdings=HoldingStore(path),
         imports=ImportStore(path),
         pies=PieStore(path),
+        pie_history=PieHistory(path),
         transactions=TransactionStore(path),
         isins=IsinStore(path, isin_list),
         isin_list=isin_list,
@@ -176,6 +179,7 @@ def client(
     app.dependency_overrides[get_holding_store] = lambda: stores.holdings
     app.dependency_overrides[get_import_store] = lambda: stores.imports
     app.dependency_overrides[get_pie_store] = lambda: stores.pies
+    app.dependency_overrides[get_pie_history] = lambda: stores.pie_history
     app.dependency_overrides[get_transaction_store] = lambda: stores.transactions
     app.dependency_overrides[get_isin_store] = lambda: stores.isins
     app.dependency_overrides[get_ticker_mapper] = lambda: stores.mapper
