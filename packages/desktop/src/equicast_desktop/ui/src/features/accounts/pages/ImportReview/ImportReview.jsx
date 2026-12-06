@@ -221,7 +221,8 @@ export function ImportReview({ user }) {
   /** @typedef {{ import_id: string, source?: string, kind?: string,
    *   positions: Position[], trades?: Trade[], duplicates?: Trade[], invalid_rows: InvalidRow[],
    *   instruments?: Instrument[], skipped?: Record<string, number>,
-   *   corporate_actions?: CorporateAction[], notes?: string[] }} Preview */
+   *   corporate_actions?: CorporateAction[], notes?: string[],
+   *   already_imported?: string[] }} Preview */
   const first = /** @type {Preview | undefined} */ (state?.preview);
   // What the server last worked out: the first preview, then again after each symbol change.
   const [preview, setPreview] = useState(first);
@@ -265,6 +266,7 @@ export function ImportReview({ user }) {
   const skipped = Object.entries(preview?.skipped ?? {});
   const corporateActions = preview?.corporate_actions ?? [];
   const notes = preview?.notes ?? [];
+  const alreadyImported = preview?.already_imported ?? [];
   // A file of market symbols needs no mapping, so the table only appears when there is something
   // to check: a broker's tickers, or a symbol that was saved or chosen.
   const mapped = preview?.source === 'trading212' || instruments.some((i) => i.match !== 'ticker');
@@ -439,6 +441,14 @@ export function ImportReview({ user }) {
       {error && (
         <p className="login-error" role="alert">
           {error}
+        </p>
+      )}
+      {alreadyImported.length > 0 && (
+        <p className="muted" role="note">
+          {alreadyImported.length === 1
+            ? 'One ticker of this file was'
+            : 'Some tickers of this file were'}{' '}
+          imported from it earlier and are left out: {alreadyImported.join(', ')}.
         </p>
       )}
       {notes.map((note) => (

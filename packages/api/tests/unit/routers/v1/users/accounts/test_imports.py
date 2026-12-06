@@ -337,3 +337,30 @@ def test_remap_errors(client: TestClient, ids: tuple[int, int]) -> None:
     assert client.post(remap_url(ids, "nope"), json={}).status_code == 404
     bad = client.post(remap_url(ids, body["import_id"]), json={"mappings": {"NOPE": "X"}})
     assert bad.status_code == 422
+
+
+# --- a file imported in parts -------------------------------------------------------------------
+
+
+def test_the_rest_of_a_partly_imported_file_is_previewed_again(
+    client: TestClient, ids: tuple[int, int]
+) -> None:
+    first = preview(client, ids).json()
+    client.post(commit_url(ids, first["import_id"]), json={"tickers": ["MSFT"]})
+
+    again = preview(client, ids)
+
+    assert again.status_code == 200
+    body = again.json()
+    assert [p["ticker"] for p in body["positions"]] == ["AAPL"]
+    assert body["already_imported"] == ["MSFT"]
+    client.post(commit_url(ids, body["import_id"]), json={})
+    assert holdings(client, ids) == {"AAPL": (2, 100), "MSFT": (1, 50)}
+
+
+def test_a_file_with_every_ticker_imported_is_conflict(
+    client: TestClient, ids: tuple[int, int]
+) -> None:
+    client.post(commit_url(ids, preview(client, ids).json()["import_id"]), json={})
+
+    assert preview(client, ids).status_code == 409

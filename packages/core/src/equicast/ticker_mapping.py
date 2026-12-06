@@ -152,15 +152,16 @@ class TickerMapper:
 
     def save(self, user_id: int, source: str, instruments: Iterable[ImportInstrument]) -> None:
         """Remember each instrument's symbol, so the next import resolves it without asking."""
-        self._repository.upsert(
-            user_id,
-            source,
-            [
-                (i.source_ticker, (i.isin or "").upper(), symbol, "", i.currency or "")
-                for i in instruments
-                if (symbol := i.symbol)
-            ],
-        )
+        self._repository.upsert(user_id, source, self.rows(instruments))
+
+    @staticmethod
+    def rows(instruments: Iterable[ImportInstrument]) -> list[tuple[str, str, str, str, str]]:
+        """Return the ``(source_ticker, isin, symbol, exchange, currency)`` rows to store."""
+        return [
+            (i.source_ticker, (i.isin or "").upper(), symbol, "", i.currency or "")
+            for i in instruments
+            if (symbol := i.symbol)
+        ]
 
     def mappings(self, user_id: int, query: str = "") -> list[TickerMappingRow]:
         """Return the user's saved mappings, optionally only those matching ``query``."""

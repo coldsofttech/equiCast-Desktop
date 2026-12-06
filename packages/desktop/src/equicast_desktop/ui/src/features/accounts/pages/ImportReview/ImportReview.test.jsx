@@ -239,6 +239,14 @@ describe('ImportReview with a Trading 212 file', () => {
     );
   });
 
+  it('says which tickers of the file were imported from it earlier', async () => {
+    renderReview({ ...t212, already_imported: ['MSFT', 'TSLA'] });
+
+    expect(await screen.findByRole('note')).toHaveTextContent(
+      'Some tickers of this file were imported from it earlier and are left out: MSFT, TSLA.',
+    );
+  });
+
   it('hides the instruments of a file that is already market symbols', async () => {
     renderReview({
       ...preview,

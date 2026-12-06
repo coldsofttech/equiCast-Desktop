@@ -24,6 +24,7 @@ def _cheap_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
 
 class World:
     def __init__(self, path: Path) -> None:
+        self.path = path
         users = UserStore(path)
         self.alice = users.register("alice", "correct horse").id
         self.bob = users.register("bob", "correct horse").id
@@ -152,3 +153,80 @@ def test_overlong_tickers_become_invalid_rows(world: World) -> None:
 
     assert [p.ticker for p in preview.positions] == ["AAPL"]
     assert len(preview.invalid_rows) == 1
+
+
+# --- a file imported in parts -------------------------------------------------------------------
+
+
+def test_the_rest_of_a_partly_imported_file_can_be_imported_later(world: World) -> None:
+    first = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    world.imports.commit(world.alice, first.import_id, tickers=["MSFT"])
+
+    again = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+
+    assert [p.ticker for p in again.positions] == ["AAPL"]
+    assert again.already_imported == ["MSFT"]
+    world.imports.commit(world.alice, again.import_id)
+    assert _held(world, world.isa) == {"MSFT": (1, 50), "AAPL": (2, 100)}
+
+
+def test_a_file_whose_tickers_are_all_imported_is_refused(world: World) -> None:
+    first = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    world.imports.commit(world.alice, first.import_id, tickers=["MSFT"])
+    rest = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    world.imports.commit(world.alice, rest.import_id)
+
+    with pytest.raises(DuplicateImportError, match="every ticker"):
+        world.imports.preview(world.alice, world.isa, "average_price", CSV)
+
+
+def test_a_ticker_cannot_be_imported_twice_from_two_open_previews(world: World) -> None:
+    one = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    two = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    world.imports.commit(world.alice, one.import_id, tickers=["MSFT"])
+
+    with pytest.raises(DuplicateImportError):
+        world.imports.commit(world.alice, two.import_id)
+
+    assert _held(world, world.isa) == {"MSFT": (1, 50)}
+
+
+def test_a_file_imported_before_tickers_were_recorded_stays_refused(world: World) -> None:
+    from sqlalchemy import text
+
+    from equicast.db import Database
+
+    first = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    world.imports.commit(world.alice, first.import_id, tickers=["MSFT"])
+    with Database(world.path).engine.begin() as connection:
+        connection.execute(text("DELETE FROM import_batch_tickers"))
+
+    with pytest.raises(DuplicateImportError, match="already imported"):
+        world.imports.preview(world.alice, world.isa, "average_price", CSV)
+
+
+def test_a_trades_file_is_imported_in_parts_too(world: World) -> None:
+    csv = (
+        b"date,ticker,type,no_of_shares,price_native,external_id\n"
+        b"2024-01-01,AAPL,BUY,10,100,a\n"
+        b"2024-01-02,MSFT,BUY,5,50,b\n"
+    )
+    first = world.imports.preview(world.alice, world.isa, "trades", csv)
+    world.imports.commit(world.alice, first.import_id, tickers=["AAPL"])
+
+    again = world.imports.preview(world.alice, world.isa, "trades", csv)
+
+    assert [t.ticker for t in again.trades] == ["MSFT"]
+    assert again.already_imported == ["AAPL"]
+    assert again.duplicates == []
+    remapped = world.imports.remap(world.alice, again.import_id, {})
+    assert remapped.already_imported == ["AAPL"]
+
+
+def test_the_rows_of_an_ignored_ticker_are_not_counted_as_imported(world: World) -> None:
+    first = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+    world.imports.commit(world.alice, first.import_id, tickers=["AAPL"])
+
+    again = world.imports.preview(world.alice, world.isa, "average_price", CSV)
+
+    assert [i.source_ticker for i in again.instruments] == ["MSFT"]

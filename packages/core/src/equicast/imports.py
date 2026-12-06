@@ -302,7 +302,8 @@ class ImportPreview:
     and a sell that cannot be covered is in ``invalid_rows``. ``instruments`` are the file's
     tickers and the symbols they map to, ``skipped`` counts the rows that are not trades by their
     action, and ``corporate_actions`` are splits and the like on an instrument being imported.
-    ``notes`` say what the file will do in this account that the user might not expect.
+    ``notes`` say what the file will do in this account that the user might not expect, and
+    ``already_imported`` are the tickers of the file imported from it earlier, which are left out.
     """
 
     import_id: str
@@ -317,6 +318,7 @@ class ImportPreview:
     skipped: dict[str, int] = field(default_factory=dict)
     corporate_actions: list[CorporateAction] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    already_imported: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -345,6 +347,7 @@ class _Pending:
     invalid: list[InvalidRow]
     skipped: dict[str, int]
     corporate_actions: list[CorporateAction]
+    already_imported: list[str]
     expires: float
 
 
@@ -424,7 +427,8 @@ class ImportStore:
         if per_transaction and provider.kind == "positions":
             raise ValidationError(POSITIONS_REFUSED)
         file_hash = hashlib.sha256(content).hexdigest()
-        if self._imports.has_batch(account_id, source, file_hash):
+        done = self._imports.imported_tickers(account_id, source, file_hash)
+        if done is not None and not done:  # imported before tickers were recorded
             raise DuplicateImportError("this file was already imported into this account")
 
         result = provider.parse(io.BytesIO(content))
@@ -440,6 +444,16 @@ class ImportStore:
                 invalid.append(InvalidRow(row.row_number, row.ticker, str(error)))
             else:
                 rows.append(row)
+
+        already: list[str] = []
+        if done:
+            in_file = {row.ticker.upper() for row in rows}
+            if rows and in_file <= done:
+                raise DuplicateImportError(
+                    "every ticker in this file was already imported into this account"
+                )
+            already = sorted(in_file & done)
+            rows = [row for row in rows if row.ticker.upper() not in done]
 
         instruments = self._resolve(user_id, source, rows, search)
         now = time.monotonic()
@@ -457,6 +471,7 @@ class ImportStore:
             invalid,
             result.skipped,
             [a for a in result.corporate_actions if a.ticker.upper() in in_file],
+            already,
             now + PREVIEW_SECONDS,
         )
         self._pending[import_id] = pending
@@ -510,6 +525,7 @@ class ImportStore:
                 pending.skipped,
                 pending.corporate_actions,
                 [] if self._per_transaction(pending.user_id) else [AVERAGE_COST_NOTE],
+                pending.already_imported,
             )
         invalid.sort(key=lambda row: row.row_number)
         return ImportPreview(
@@ -524,6 +540,7 @@ class ImportStore:
             instruments=instruments,
             skipped=pending.skipped,
             corporate_actions=pending.corporate_actions,
+            already_imported=pending.already_imported,
         )
 
     def commit(
@@ -595,10 +612,12 @@ class ImportStore:
             [(p.ticker.upper(), p.quantity, p.average_price) for p in planned],
             details,
             trade_plan,
+            [i.source_ticker for i in instruments if i.symbol],
+            _mapping_source(pending.source),
+            self._mapper.rows(self._to_remember(pending.source, instruments)),
         )
         del self._pending[import_id]
         unresolved = [i.source_ticker for i in instruments if not i.symbol]
-        self._remember(user_id, pending.source, instruments)
         if trade_plan is None:
             return ImportResult(planned, unresolved=unresolved)
         return ImportResult(
@@ -652,20 +671,21 @@ class ImportStore:
                 result.append(replace(instrument, symbol=symbol, match=MANUAL))
         return result
 
-    def _remember(self, user_id: int, source: str, instruments: Iterable[ImportInstrument]) -> None:
-        """Save the symbols that were suggested or typed; a saved one is already remembered.
+    @staticmethod
+    def _to_remember(
+        source: str, instruments: Iterable[ImportInstrument]
+    ) -> list[ImportInstrument]:
+        """Pick the symbols that were suggested or typed; a saved one is already remembered.
 
-        A generic file's tickers are symbols already, so only one the user changed is saved.
+        A generic file's tickers are symbols already, so only one the user changed is kept.
         """
-        keep = [
+        return [
             i
             for i in instruments
             if i.symbol
             and i.match not in (SAVED, NONE)
             and (source == "trading212" or i.match == MANUAL)
         ]
-        if keep:
-            self._mapper.save(user_id, _mapping_source(source), keep)
 
     def _per_transaction(self, user_id: int) -> bool:
         user = self._users.find_by_id(user_id)

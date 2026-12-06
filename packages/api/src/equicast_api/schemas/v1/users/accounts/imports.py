@@ -136,6 +136,13 @@ class ImportPreviewResponse(BaseModel):
         default_factory=list,
         description="What the file will do in this account that you might not expect.",
     )
+    already_imported: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Tickers of this file that were imported from it earlier; they are left out of the "
+            "preview so the rest of the file can be imported."
+        ),
+    )
 
 
 class ImportCommitResponse(BaseModel):

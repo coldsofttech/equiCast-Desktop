@@ -37,7 +37,9 @@ router = APIRouter(prefix="/users/{user_id}", tags=["imports"])
 
 PREVIEW_ERRORS: dict[int | str, dict[str, Any]] = {
     status.HTTP_404_NOT_FOUND: {"description": "No such account."},
-    status.HTTP_409_CONFLICT: {"description": "The file was already imported into the account."},
+    status.HTTP_409_CONFLICT: {
+        "description": "Every ticker of the file was already imported into the account."
+    },
     status.HTTP_422_UNPROCESSABLE_CONTENT: {
         "description": (
             "Unknown source, unreadable file, or a file of positions while your transaction type "
@@ -130,6 +132,10 @@ def preview_import(
     so a wrong or missing one can be corrected at commit. Rows that are not trades are counted in
     `skipped`, and a split or similar on an imported instrument is in `corporate_actions`.
 
+    A file you imported only in part can be previewed again: the tickers imported from it
+    before are listed in `already_imported` and left out. It is refused (409) once every ticker
+    in it has been imported.
+
     A file of positions is refused (422) when your transaction type is per transaction. A file of
     trades is accepted in either; with average cost, `notes` says the trades are folded into one
     position per holding.
@@ -167,6 +173,7 @@ def _preview_response(preview: ImportPreview) -> ImportPreviewResponse:
         skipped=preview.skipped,
         corporate_actions=[_corporate_action(action) for action in preview.corporate_actions],
         notes=preview.notes,
+        already_imported=preview.already_imported,
     )
 
 

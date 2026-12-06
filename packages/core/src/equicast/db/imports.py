@@ -17,23 +17,34 @@ class ImportRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def has_batch(self, account_id: int, source: str, file_hash: str) -> bool:
-        """Return whether this file was already imported into the account."""
+    def imported_tickers(self, account_id: int, source: str, file_hash: str) -> set[str] | None:
+        """Return the upper-case tickers already imported from this file, or ``None`` if none were.
+
+        An empty set means the file was imported before tickers were recorded, so all of it counts
+        as imported.
+        """
         from sqlalchemy import select
 
-        from equicast.db.models import ImportBatchTable
+        from equicast.db.models import ImportBatchTable, ImportBatchTickerTable
 
         with self._database.session() as session:
-            return (
-                session.scalar(
-                    select(ImportBatchTable.id).where(
-                        ImportBatchTable.account_id == account_id,
-                        ImportBatchTable.source == source,
-                        ImportBatchTable.file_hash == file_hash,
+            batch_id = session.scalar(
+                select(ImportBatchTable.id).where(
+                    ImportBatchTable.account_id == account_id,
+                    ImportBatchTable.source == source,
+                    ImportBatchTable.file_hash == file_hash,
+                )
+            )
+            if batch_id is None:
+                return None
+            return {
+                ticker.upper()
+                for ticker in session.scalars(
+                    select(ImportBatchTickerTable.ticker).where(
+                        ImportBatchTickerTable.batch_id == batch_id
                     )
                 )
-                is not None
-            )
+            }
 
     def ledger(self, account_id: int) -> dict[str, list[LedgerEntry]]:
         """Return the trades recorded for the account, by upper-case ticker."""
@@ -80,6 +91,9 @@ class ImportRepository:
         positions: Iterable[tuple[str, float, float]],
         details: Mapping[str, tuple[str, str, str, str]] | None = None,
         trades: TradePlan | None = None,
+        file_tickers: Iterable[str] = (),
+        mapping_source: str = "",
+        mappings: Iterable[tuple[str, str, str, str, str]] = (),
     ) -> None:
         """Set each ticker's quantity and average price and record the file, all or nothing.
 
@@ -87,15 +101,25 @@ class ImportRepository:
         ``(name, exchange, instrument_type, website)`` in ``details`` if there is any. With a trade
         plan, its opening balances and trades are recorded in the ledger in the same transaction.
 
+        The file is recorded once per account, with ``file_tickers`` (the tickers as the file gives
+        them) that this call imported, so the rest can be imported from it later. ``mappings`` are
+        saved under ``mapping_source`` in the same transaction, so a failed import saves none.
+
         Raises:
-            DuplicateImportError: If the file was already imported into the account.
+            DuplicateImportError: If any of ``file_tickers`` was already imported from the file.
         """
         from datetime import UTC, datetime
 
         from sqlalchemy import select
         from sqlalchemy.exc import IntegrityError
 
-        from equicast.db.models import HoldingTable, ImportBatchTable, TransactionTable
+        from equicast.db.models import (
+            HoldingTable,
+            ImportBatchTable,
+            ImportBatchTickerTable,
+            TransactionTable,
+        )
+        from equicast.db.ticker_mappings import add_mappings
         from equicast.errors import DuplicateImportError
         from equicast.imports import OPENING_DATE, OPENING_KEY
 
@@ -125,16 +149,29 @@ class ImportRepository:
                 else:
                     holding.quantity = quantity
                     holding.average_price = average_price
-            batch = ImportBatchTable(
-                user_id=user_id,
-                account_id=account_id,
-                source=source,
-                file_hash=file_hash,
-                row_count=row_count,
-                created_at=datetime.now(UTC).isoformat(),
+            batch = session.scalar(
+                select(ImportBatchTable).where(
+                    ImportBatchTable.account_id == account_id,
+                    ImportBatchTable.source == source,
+                    ImportBatchTable.file_hash == file_hash,
+                )
             )
-            session.add(batch)
+            if batch is None:
+                batch = ImportBatchTable(
+                    user_id=user_id,
+                    account_id=account_id,
+                    source=source,
+                    file_hash=file_hash,
+                    row_count=row_count,
+                    created_at=datetime.now(UTC).isoformat(),
+                )
+                session.add(batch)
+            else:
+                batch.row_count += row_count
             try:
+                session.flush()
+                for ticker in dict.fromkeys(t.upper() for t in file_tickers):
+                    session.add(ImportBatchTickerTable(batch_id=batch.id, ticker=ticker))
                 session.flush()
             except IntegrityError:
                 raise DuplicateImportError("this file was already imported") from None
@@ -171,4 +208,5 @@ class ImportRepository:
                             dedup_key=trade.dedup_key,
                         )
                     )
+            add_mappings(session, user_id, mapping_source, mappings)
             session.commit()

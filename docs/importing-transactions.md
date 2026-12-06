@@ -109,7 +109,13 @@ Limits: 5 MB, 5,000 rows, 40 characters of source, 20 per ticker.
 
 ## Re-import protection
 
-`import_batches` (migration `0018`; the source is part of the key, so a trades file and a positions file never clash) records `(account_id, source, SHA-256 of the file)`; that triple is unique. A file already imported into an account is refused at preview and again at commit (`DuplicateImportError`, 409), so two open previews of one file commit only once. The same file can still go into another account. Importing only some tickers also records the file, so the rest cannot be imported from it later; edit the file to import them.
+`import_batches` (migration `0018`; the source is part of the key, so a trades file and a positions file never clash) records `(account_id, source, SHA-256 of the file)` once per account. `import_batch_tickers` (migration `0021`) records, for that batch, each ticker of the file that was imported, as the file gives it, unique per batch.
+
+- **Importing only some tickers** records only those. Previewing the same file again leaves them out (`already_imported`, listed in the review and not counted as instruments, positions or trades) and offers the rest. Importing the rest adds its tickers to the same batch.
+- **Every ticker imported** refuses the file at preview (`DuplicateImportError`, 409).
+- **Two open previews** of one file can still not both import a ticker: the second commit fails on the unique ticker (409).
+- **A file imported before tickers were recorded** has a batch with no tickers and stays refused as a whole.
+- The same file can still go into another account.
 
 ## Errors
 

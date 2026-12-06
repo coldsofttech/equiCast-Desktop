@@ -114,6 +114,41 @@ def test_the_symbols_are_remembered_and_used_on_the_next_import(world: World) ->
     }
 
 
+def test_a_failed_mapping_save_rolls_the_whole_import_back(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from equicast.db import ticker_mappings
+
+    def fail(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("disk full")
+
+    preview = world.imports.preview(world.alice, world.isa, "trading212", Y2023, _search)
+    monkeypatch.setattr(ticker_mappings, "add_mappings", fail)
+
+    with pytest.raises(RuntimeError):
+        world.imports.commit(world.alice, preview.import_id)
+
+    monkeypatch.undo()
+    assert world.held() == {}
+    assert world.mapper.mappings(world.alice) == []
+    # Nothing was recorded, so the same preview can still be imported.
+    assert world.imports.commit(world.alice, preview.import_id).trades_added == 3
+
+
+def test_a_refused_duplicate_commit_saves_none_of_its_mappings(world: World) -> None:
+    first = world.imports.preview(world.alice, world.isa, "trading212", Y2023, _search)
+    second = world.imports.preview(world.alice, world.isa, "trading212", Y2023, _search)
+    world.imports.commit(world.alice, first.import_id)
+
+    with pytest.raises(DuplicateImportError):
+        world.imports.commit(world.alice, second.import_id, mappings={"VUSA": "VUSA.AS"})
+
+    assert {m.source_ticker: m.symbol for m in world.mapper.mappings(world.alice)} == {
+        "AAPL": "AAPL",
+        "VUSA": "VUSA.L",
+    }
+
+
 def test_overlapping_exports_do_not_count_a_trade_twice(world: World) -> None:
     for content in (Y2023, Y2024):
         preview = world.imports.preview(world.alice, world.isa, "trading212", content, _search)

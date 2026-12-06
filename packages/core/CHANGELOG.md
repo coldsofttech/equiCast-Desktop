@@ -6,7 +6,12 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- An import records which tickers of a file were imported, so the rest of a partly imported file can be previewed and imported later.
 - A previewed import can be worked out again with the symbols the user has chosen, without saving anything.
+
+### Fixed
+
+- A failed import no longer saves the ticker mappings it chose, and a saved import always keeps them.
 - Changing the transaction type is refused while any of the user's accounts, or a pie in one, holds shares.
 - A file of positions is refused when the user's transaction type is per transaction, and a trades preview notes when trades are folded into an average cost.
 - Moving a holding into or out of a pie accepts a percentage with up to 8 decimals, so fractional share counts move exactly.
