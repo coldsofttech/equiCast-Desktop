@@ -1,0 +1,61 @@
+.chip.account-chip {
+  background: var(--account-chip-bg);
+  color: var(--account-chip-fg);
+}
+
+.account-chip--button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.account-chip--button:hover,
+.account-chip--button[aria-expanded='true'] {
+  border-color: currentcolor;
+}
+
+.account-chip-caret {
+  transition: transform 0.15s ease;
+}
+
+.account-chip--button[aria-expanded='true'] .account-chip-caret {
+  transform: rotate(180deg);
+}
+
+.account-chip-wrap {
+  position: relative;
+}
+
+.account-chip-list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 100%;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.account-chip-list button {
+  width: 100%;
+  padding: 0.4rem 0.75rem;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.account-chip-list button:hover,
+.account-chip-list button[aria-current='true'] {
+  background: var(--account-chip-bg);
+  color: var(--account-chip-fg);
+}

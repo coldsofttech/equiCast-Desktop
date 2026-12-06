@@ -122,6 +122,28 @@ class HoldingStore:
         self._require_account(user_id, account_id)
         return [_holding(row) for row in self._holdings.for_account(account_id)]
 
+    def bought(self, user_id: int, account_id: int) -> dict[str, tuple[float, float, str]]:
+        """Return what the account's buys paid in each trade's own currency, by upper-case ticker.
+
+        Raises:
+            UnknownAccountError: If the user has no account with this id.
+        """
+        self._require_account(user_id, account_id)
+        return self._holdings.bought(account_id)
+
+    def remove(self, user_id: int, account_id: int, ticker: str) -> None:
+        """Remove a holding kept directly in the account, with its trades.
+
+        Raises:
+            UnknownAccountError: If the user has no account with this id.
+            UnknownHoldingError: If the account does not hold this ticker.
+        """
+        from equicast.errors import UnknownHoldingError
+
+        self._require_account(user_id, account_id)
+        if not self._holdings.delete(account_id, ticker.strip().upper()):
+            raise UnknownHoldingError("holding not found")
+
     def _require_account(self, user_id: int, account_id: int) -> None:
         from equicast.errors import UnknownAccountError
 

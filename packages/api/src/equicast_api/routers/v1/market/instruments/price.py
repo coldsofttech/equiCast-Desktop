@@ -1,5 +1,6 @@
 """Market status and prices: live, daily and intraday."""
 
+from datetime import date
 from typing import Annotated, Literal
 
 from equicast_market import MarketDataError
@@ -8,6 +9,7 @@ from fastapi import APIRouter, Header, HTTPException, Path, Query, status
 
 from equicast_api.routers.v1.market.common import SEARCH_ERRORS, Guid, Live, Market, live_key
 from equicast_api.schemas.v1 import (
+    CloseResponse,
     HistoryResponse,
     IntradayResponse,
     LiveQuoteResponse,
@@ -100,6 +102,49 @@ def get_instrument_history(
         low=[bar.low for bar in bars],
         close=[bar.close for bar in bars],
     )
+
+
+@router.get(
+    "/{symbol}/close",
+    summary="Get an instrument's close on a day",
+    responses=SEARCH_ERRORS,
+)
+def get_instrument_close(
+    market: Market,
+    symbol: Annotated[str, Path(max_length=20, description="Ticker.", examples=["AAPL"])],
+    on: Annotated[date, Query(alias="date", description="The day to price.")],
+    currency: Annotated[
+        str, Query(max_length=10, description="The instrument's currency.")
+    ] = "",
+    to: Annotated[
+        str, Query(max_length=10, description="The currency to convert to.")
+    ] = "",
+) -> CloseResponse:
+    """Return the close on the day, or on the last trading day before it.
+
+    `fx_rate` is the close of the pair from `currency` to `to` on the same day, and is only
+    filled when both are given and differ. Days before the vendor's history get its first bar.
+    """
+
+    def close_on(ticker: str) -> tuple[date, float] | None:
+        bars = market.history(ticker)
+        earlier = [bar for bar in bars if bar.day <= on]
+        found = earlier[-1] if earlier else (bars[0] if bars else None)
+        return (found.day, found.close) if found and found.close > 0 else None
+
+    try:
+        found = close_on(symbol)
+        rate = None
+        if found and currency and to and currency.upper() != to.upper():
+            pair = close_on(f"{currency.upper()}{to.upper()}=X")
+            rate = pair[1] if pair else None
+    except MarketDataError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+    if found is None:
+        return CloseResponse(date=None, close=None)
+    return CloseResponse(date=found[0], close=found[1], fx_rate=rate)
 
 
 @router.get(

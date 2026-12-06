@@ -153,7 +153,9 @@ class ImportRepository:
                 }
                 for t in session.scalars(
                     select(TransactionTable)
-                    .where(TransactionTable.run_id == run_id)
+                    .where(
+                        TransactionTable.run_id == run_id, TransactionTable.deleted_at.is_(None)
+                    )
                     .order_by(TransactionTable.trade_date, TransactionTable.id)
                 )
             ]
@@ -170,7 +172,9 @@ class ImportRepository:
             for row in session.scalars(
                 select(TransactionTable)
                 .where(
-                    TransactionTable.account_id == account_id, TransactionTable.pie_id == pie_id
+                    TransactionTable.account_id == account_id,
+                    TransactionTable.pie_id == pie_id,
+                    TransactionTable.deleted_at.is_(None),
                 )
                 .order_by(TransactionTable.id)
             ):

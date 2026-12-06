@@ -18,7 +18,8 @@ import { MARGIN, STRIP_HEIGHT } from './priceLayout.js';
  * @param {import('./priceSeries.js').Bar[]} props.compareVisible Bars of the compared instrument.
  * @param {boolean} props.comparing Whether a comparison is plotted.
  * @param {boolean} props.candles Whether candles are drawn instead of a line.
- * @param {number} props.current Current price, drawn as a dashed line.
+ * @param {number} props.current Current price, drawn as a dashed line while in range.
+ * @param {number | null} [props.average] Average price paid, drawn as a dashed line.
  * @param {number | null | undefined} props.hover Index of the bar under the pointer, if any.
  * @param {import('./priceSeries.js').Bar} props.shown The bar the hover marker sits on.
  * @param {boolean} props.eventsOn Whether the key-event strip is shown.
@@ -43,6 +44,7 @@ export function PriceSvg({
   comparing,
   candles,
   current,
+  average = null,
   hover,
   shown,
   eventsOn,
@@ -122,6 +124,14 @@ export function PriceSvg({
           x1={MARGIN.left}
           x2={width - MARGIN.right}
           style={{ transform: `translateY(${y(Math.min(Math.max(current, min), max))}px)` }}
+        />
+      )}
+      {!comparing && average !== null && average >= min && average <= max && (
+        <line
+          className="chart-average-line"
+          x1={MARGIN.left}
+          x2={width - MARGIN.right}
+          style={{ transform: `translateY(${y(average)}px)` }}
         />
       )}
       <g key={`${symbol}-${mode}-${compareSymbol ?? ''}`}>

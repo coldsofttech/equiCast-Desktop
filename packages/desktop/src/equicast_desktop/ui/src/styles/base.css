@@ -8,6 +8,8 @@
   --accent: #7b8cff;
   --accent-contrast: #0b0e14;
   --chip-bg: #1d2447;
+  --account-chip-bg: #123b36;
+  --account-chip-fg: #4fd1b5;
   --warning: #f5a524;
   --warning-bg: rgba(245, 165, 36, 0.14);
   --gain: #22c55e;
@@ -26,6 +28,8 @@
   --accent: #3f4fd0;
   --accent-contrast: #ffffff;
   --chip-bg: #e6e9ff;
+  --account-chip-bg: #d5f3ec;
+  --account-chip-fg: #0f7a66;
   --warning: #b45309;
   --warning-bg: rgba(180, 83, 9, 0.12);
   --gain: #15803d;

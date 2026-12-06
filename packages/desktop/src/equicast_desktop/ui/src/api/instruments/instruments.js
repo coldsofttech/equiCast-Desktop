@@ -14,6 +14,19 @@ export const getCagr = (symbol) =>
 export const getHistory = (symbol) =>
   request(`/market/instruments/${encodeURIComponent(symbol)}/history`);
 
+/**
+ * The close on or before a day, with the exchange rate when the currencies differ.
+ * @param {string} symbol A ticker.
+ * @param {string} date An ISO day.
+ * @param {string} [currency] The instrument's currency.
+ * @param {string} [to] The currency to convert to.
+ * @returns {Promise<{date: string | null, close: number | null, fx_rate: number | null}>}
+ */
+export const getClose = (symbol, date, currency = '', to = '') => {
+  const query = new URLSearchParams({ date, currency, to });
+  return request(`/market/instruments/${encodeURIComponent(symbol)}/close?${query}`);
+};
+
 /** @param {string} symbol A ticker. */
 export const getIntraday = (symbol, interval = config.market.intradayInterval) =>
   request(`/market/instruments/${encodeURIComponent(symbol)}/intraday?interval=${interval}`);

@@ -106,7 +106,7 @@ export function App() {
               path="/accounts/:accountId/pies/:pieId"
               element={<PieDetail user={user} balancesHidden={balancesHidden} />}
             />
-            <Route path="/holdings/:symbol" element={<HoldingDetail user={user} />} />
+            <Route path="/holdings/:symbol" element={<HoldingDetail user={user} balancesHidden={balancesHidden} />} />
             <Route path="/screener" element={<Screener user={user} onSaved={setUser} />} />
             <Route path="/app-settings" element={<GlobalSettings />} />
             <Route

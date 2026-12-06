@@ -6,6 +6,9 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- A holding's trades can be listed, added, edited and deleted; the holding's shares and average price follow, and what a trade was before an edit or delete is kept.
+- A holding kept in an account can be removed together with its trades, and a pie's holding can be valued in the currency its market quotes.
+- A holding's price and average cost can be given in the currency its market quotes, worked out from what its buys paid.
 - Every confirmed import is recorded with its date, account, holdings, trades and total value, so it can be looked back at.
 - A trades import converts a trade in another currency at the exchange rate on its trade date, and keeps that rate's date with the trade.
 - Holdings can be valued at the latest prices in the user's currency: value, profit or loss and its percentage, with prices quoted in pence or another currency converted.

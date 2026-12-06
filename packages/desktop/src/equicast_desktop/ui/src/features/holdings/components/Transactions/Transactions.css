@@ -1,0 +1,23 @@
+.transactions .transaction-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.transaction-chip.buy {
+  color: var(--gain, #2e9e6b);
+}
+
+.transaction-chip.sell {
+  color: var(--loss, #d1495b);
+}
+
+.transaction-note {
+  margin-left: 0.25rem;
+}
+
+.transaction-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}

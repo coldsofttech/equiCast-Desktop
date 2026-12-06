@@ -49,6 +49,21 @@ export function formatCompact(value) {
   return value == null ? '—' : compactNumber.format(value);
 }
 
+/**
+ * An amount in a currency, shortened (£1.5K) for a place too narrow for the full figure.
+ * @param {number} amount
+ * @param {string} currency
+ */
+export function formatMoneyCompact(amount, currency) {
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'narrowSymbol',
+    notation: 'compact',
+    maximumFractionDigits: config.format.compactDigits,
+  }).format(amount);
+}
+
 /** @param {number} value */
 export const percent = (value) => `${(value * 100).toFixed(2)}%`;
 /** @param {number} value */

@@ -1,3 +1,4 @@
+import { formatPrice } from '../../../utils/format.js';
 import { change, price } from './priceFormat.js';
 
 /**
@@ -10,8 +11,21 @@ import { change, price } from './priceFormat.js';
  * @param {{ name?: string, symbol: string } | null} [props.compare] The compared instrument.
  * @param {number} [props.compareGain] Fractional change of the compared instrument.
  * @param {number} [props.current] Current price, shown when not comparing.
+ * @param {number | null} [props.average] Average price paid, shown when not comparing.
+ * @param {string} [props.currency] Currency the prices are quoted in; plain numbers when absent.
  */
-export function PriceLegend({ name, symbol, gain, comparing, compare, compareGain, current }) {
+export function PriceLegend({
+  name,
+  symbol,
+  gain,
+  comparing,
+  compare,
+  compareGain,
+  current,
+  average = null,
+  currency,
+}) {
+  const money = (/** @type {number} */ value) => (currency ? formatPrice(value, currency) : price(value));
   return (
     <p className="chart-legend">
       <span className="chart-dot chart-dot-main" />
@@ -30,7 +44,13 @@ export function PriceLegend({ name, symbol, gain, comparing, compare, compareGai
       ) : (
         <span className="chart-current">
           <span className="chart-dash" /> Current price:{' '}
-          <strong>{current === undefined ? '–' : price(current)}</strong>
+          <strong>{current === undefined ? '–' : money(current)}</strong>
+        </span>
+      )}
+      {!comparing && average !== null && (
+        <span className="chart-current">
+          <span className="chart-dash chart-dash-average" /> Average price:{' '}
+          <strong>{money(average)}</strong>
         </span>
       )}
     </p>

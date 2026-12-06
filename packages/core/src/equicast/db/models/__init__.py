@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from equicast.db.models.scope_rule import ScopeRuleTable
     from equicast.db.models.ticker_mapping import TickerMappingTable
     from equicast.db.models.transaction import TransactionTable
+    from equicast.db.models.transaction_edit import TransactionEditTable
     from equicast.db.models.user import UserTable
 
 __all__ = [
@@ -39,6 +40,7 @@ __all__ = [
     "RecoveryAnswerTable",
     "ScopeRuleTable",
     "TickerMappingTable",
+    "TransactionEditTable",
     "TransactionTable",
     "UserTable",
 ]
@@ -61,6 +63,7 @@ _EXPORTS = {
     "equicast.db.models.scope_rule": ("ScopeRuleTable",),
     "equicast.db.models.ticker_mapping": ("TickerMappingTable",),
     "equicast.db.models.transaction": ("TransactionTable",),
+    "equicast.db.models.transaction_edit": ("TransactionEditTable",),
     "equicast.db.models.user": ("UserTable",),
 }
 _LAZY = {name: module for module, names in _EXPORTS.items() for name in names}

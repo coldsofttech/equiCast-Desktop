@@ -1,7 +1,9 @@
+import { SummaryStrip } from '../../../../shared/components/SummaryStrip/SummaryStrip.jsx';
 import './AccountDetail.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BsPencil, BsPlusLg, BsTrash, BsUpload } from 'react-icons/bs';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { formatMoneyCompact } from '../../../../utils/format.js';
 import { profitClass } from '../../../../utils/profit.js';
 import {
   createHolding,
@@ -182,6 +184,7 @@ export function AccountDetail({ user, balancesHidden = false }) {
 
   const hidden = '••••••';
   const pricing = account.unpriced_count > 0;
+  const currency = user.currency || 'GBP';
   const totalSign = account.profit < 0 ? '-' : '+';
   /** @param {number} profit @param {number} percent */
   const profitText = (profit, percent) => {
@@ -257,41 +260,40 @@ export function AccountDetail({ user, balancesHidden = false }) {
         </p>
       )}
 
-      <dl className="account-summary">
-        <div className="account-summary-hero">
-          <dt>Value</dt>
-          <dd className="account-summary-value">
-            {balancesHidden ? hidden : money(account.value)}
-          </dd>
-        </div>
-        <div className="account-summary-stat">
-          <dt>Invested</dt>
-          <dd className="account-summary-figure">
-            {balancesHidden ? hidden : money(account.cost)}
-          </dd>
-        </div>
-        <div className="account-summary-stat">
-          <dt>Profit / loss</dt>
-          <dd className={profitClass(pricing ? 0 : account.profit, 'account-summary-figure')}>
-            {balancesHidden
+      <SummaryStrip
+        items={[
+          {
+            label: 'Value',
+            value: balancesHidden ? hidden : money(account.value),
+            short: balancesHidden ? hidden : formatMoneyCompact(account.value, currency),
+          },
+          {
+            label: 'Invested',
+            value: balancesHidden ? hidden : money(account.cost),
+            short: balancesHidden ? hidden : formatMoneyCompact(account.cost, currency),
+          },
+          {
+            label: 'Profit / loss',
+            value: balancesHidden
               ? hidden
               : pricing
                 ? 'Loading…'
-                : `${totalSign}${money(Math.abs(account.profit))}`}
-            <span className="account-summary-pct">
-              {balancesHidden
-                ? '••••'
-                : pricing
-                  ? ''
-                  : `${totalSign}${Math.abs(account.profit_pct).toFixed(1)}%`}
-            </span>
-          </dd>
-        </div>
-        <div className="account-summary-stat">
-          <dt>Income / dividends</dt>
-          <dd className="account-summary-figure">{balancesHidden ? hidden : money(0)}</dd>
-        </div>
-      </dl>
+                : `${totalSign}${money(Math.abs(account.profit))}`,
+            short: balancesHidden
+              ? hidden
+              : pricing
+                ? 'Loading…'
+                : `${totalSign}${formatMoneyCompact(Math.abs(account.profit), currency)}`,
+            pct: balancesHidden
+              ? '••••'
+              : pricing
+                ? ''
+                : `${totalSign}${Math.abs(account.profit_pct).toFixed(1)}%`,
+            profit: pricing ? 0 : account.profit,
+          },
+          { label: 'Income / dividends', value: balancesHidden ? hidden : money(0) },
+        ]}
+      />
 
       <div className="account-sections">
         <section aria-labelledby="pies-title">

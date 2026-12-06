@@ -1,5 +1,5 @@
 import './HoldingDetail.css';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { getInstrument, getMarketStatus } from '../../../../api/instruments/index.js';
 import { CagrCard } from '../../../../charts/cagr/CagrCard.jsx';
@@ -8,7 +8,14 @@ import { PriceChart } from '../../../../charts/price/PriceChart.jsx';
 import { DividendsCard } from '../../../../charts/dividends/DividendsCard.jsx';
 import { PressureCard } from '../../../../charts/pressure/PressureCard.jsx';
 import { AboutCard } from '../../components/AboutCard/AboutCard.jsx';
+import { AccountChip } from '../../components/AccountChip/AccountChip.jsx';
+import { accountsOf } from '../../components/OwnedShares/ownedShares.js';
+import { useOwnedShares } from '../../components/OwnedShares/useOwnedShares.js';
+import { CompactFigures } from '../../components/CompactFigures/CompactFigures.jsx';
+import { HoldingSummary } from '../../components/HoldingSummary/HoldingSummary.jsx';
 import { IsinCard } from '../../components/IsinCard/IsinCard.jsx';
+import { OwnedShares } from '../../components/OwnedShares/OwnedShares.jsx';
+import { Transactions } from '../../components/Transactions/Transactions.jsx';
 import { NewsCard } from '../../components/NewsCard/NewsCard.jsx';
 import { StatsCard } from '../../components/StatsCard/StatsCard.jsx';
 import { LivePrice } from '../../components/LivePrice/LivePrice.jsx';
@@ -35,9 +42,9 @@ import { useLiveQuote } from '../../../../api/instruments/index.js';
  *   default_period?: string,
  *   news_days?: number,
  *   currency?: string,
- * } | null }} props
+ * } | null, balancesHidden?: boolean }} props
  */
-export function HoldingDetail({ user }) {
+export function HoldingDetail({ user, balancesHidden = false }) {
   const symbol = useParams().symbol ?? '';
   // Each result is tagged with the symbol it was fetched for, so a stale one is ignored
   // on navigation without resetting state inside the effects.
@@ -50,6 +57,10 @@ export function HoldingDetail({ user }) {
   const [failedIcon, setFailedIcon] = useState('');
   const [compact, setCompact] = useState(false);
   const headingRef = useRef(null);
+  const { rows: owned, reload: reloadOwned } = useOwnedShares(user?.id, symbol);
+  const accounts = useMemo(() => accountsOf(owned), [owned]);
+  const [pickedAccount, setPickedAccount] = useState(/** @type {number | null} */ (null));
+  const account = accounts.find((item) => item.id === pickedAccount) ?? accounts[0];
   const live = useLiveQuote(symbol, user?.live_refresh_minutes ?? 5);
 
   const current = loaded?.symbol === symbol ? loaded : null;
@@ -128,10 +139,18 @@ export function HoldingDetail({ user }) {
           <span className="holding-compact-name">{instrument.name || instrument.symbol}</span>
           {instrument.exchange && <span className="chip">{instrument.exchange}</span>}
           {instrument.quote_type && <span className="chip">{instrument.quote_type}</span>}
+          {account && <span className="chip account-chip">{account.name}</span>}
           {live && (
             <span className="holding-compact-price">
               <LivePrice quote={live} compact />
             </span>
+          )}
+          {account && (
+            <CompactFigures
+              holding={account}
+              currency={user?.currency}
+              balancesHidden={balancesHidden}
+            />
           )}
         </div>
       )}
@@ -184,16 +203,26 @@ export function HoldingDetail({ user }) {
                   instrument={instrument}
                 />
               )}
+              <AccountChip accounts={accounts} selectedId={account?.id ?? null} onSelect={setPickedAccount} />
             </div>
           </div>
         </div>
         <LivePrice quote={live} />
       </div>
+      {account && (
+        <HoldingSummary
+          holding={account}
+          currency={user?.currency}
+          balancesHidden={balancesHidden}
+        />
+      )}
       <PriceChart
         symbol={instrument.symbol}
         name={instrument.name}
         instrumentType={instrument.quote_type}
         livePrice={live?.price}
+        averagePrice={account ? (account.baseAveragePrice ?? account.averagePrice) : null}
+        currency={live?.currency}
         refreshMinutes={user?.live_refresh_minutes ?? 5}
         defaultPeriod={user?.default_period ?? 'MAX'}
       />
@@ -230,7 +259,26 @@ export function HoldingDetail({ user }) {
       {!['index', 'future', 'currency', 'cryptocurrency'].includes(
         normalise(instrument.quote_type),
       ) && <DividendsCard symbol={instrument.symbol} currency={user?.currency ?? 'GBP'} />}
+      <OwnedShares
+        userId={user?.id}
+        symbol={instrument.symbol}
+        rows={owned}
+        onRemoved={reloadOwned}
+        accountId={account?.id}
+        currency={user?.currency}
+        balancesHidden={balancesHidden}
+      />
       <AboutCard symbol={instrument.symbol} />
+      <Transactions
+        key={account?.id}
+        userId={user?.id}
+        accountId={account?.id}
+        symbol={instrument.symbol}
+        currency={user?.currency ?? 'GBP'}
+        marketCurrency={owned.find((row) => row.accountId === account?.id)?.listingCurrency}
+        balancesHidden={balancesHidden}
+        onChanged={reloadOwned}
+      />
     </section>
   );
 }

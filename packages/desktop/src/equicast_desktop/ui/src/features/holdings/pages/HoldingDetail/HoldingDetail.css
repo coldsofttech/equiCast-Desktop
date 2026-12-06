@@ -69,6 +69,10 @@
   margin-left: auto;
 }
 
+.holding-compact-price + .compact-figures {
+  margin-left: 1.25rem;
+}
+
 .holding-compact-price .live-price {
   display: flex;
   align-items: baseline;

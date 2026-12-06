@@ -1,8 +1,10 @@
+import { SummaryStrip } from '../../../../shared/components/SummaryStrip/SummaryStrip.jsx';
 import '../AccountDetail/AccountDetail.css';
 import './PieDetail.css';
 import { useEffect, useRef, useState } from 'react';
 import { BsBoxArrowInDown, BsBoxArrowUp, BsPencil } from 'react-icons/bs';
 import { Link, useParams } from 'react-router-dom';
+import { formatMoneyCompact } from '../../../../utils/format.js';
 import { profitClass } from '../../../../utils/profit.js';
 import {
   exportFromPie,
@@ -224,6 +226,7 @@ export function PieDetail({ user, balancesHidden = false }) {
   const invested = holdings.reduce((sum, item) => sum + item.quantity * item.average_price, 0);
   const profit = value - invested;
   const profitPct = invested > 0 ? (profit / invested) * 100 : 0;
+  const currency = user.currency || 'GBP';
   const sign = profit < 0 ? '-' : '+';
   return (
     <section className="profile" aria-labelledby="pie-title">
@@ -285,29 +288,30 @@ export function PieDetail({ user, balancesHidden = false }) {
         )}
       </div>
 
-      <dl className="account-summary">
-        <div className="account-summary-hero">
-          <dt>Value</dt>
-          <dd className="account-summary-value">{balancesHidden ? hidden : money(value)}</dd>
-        </div>
-        <div className="account-summary-stat">
-          <dt>Invested</dt>
-          <dd className="account-summary-figure">{balancesHidden ? hidden : money(invested)}</dd>
-        </div>
-        <div className="account-summary-stat">
-          <dt>Profit / loss</dt>
-          <dd className={profitClass(profit, 'account-summary-figure')}>
-            {balancesHidden ? hidden : `${sign}${money(Math.abs(profit))}`}
-            <span className="account-summary-pct">
-              {balancesHidden ? '••••' : `${sign}${Math.abs(profitPct).toFixed(1)}%`}
-            </span>
-          </dd>
-        </div>
-        <div className="account-summary-stat">
-          <dt>Income / dividends</dt>
-          <dd className="account-summary-figure">{balancesHidden ? hidden : money(0)}</dd>
-        </div>
-      </dl>
+      <SummaryStrip
+        items={[
+          {
+            label: 'Value',
+            value: balancesHidden ? hidden : money(value),
+            short: balancesHidden ? hidden : formatMoneyCompact(value, currency),
+          },
+          {
+            label: 'Invested',
+            value: balancesHidden ? hidden : money(invested),
+            short: balancesHidden ? hidden : formatMoneyCompact(invested, currency),
+          },
+          {
+            label: 'Profit / loss',
+            value: balancesHidden ? hidden : `${sign}${money(Math.abs(profit))}`,
+            short: balancesHidden
+              ? hidden
+              : `${sign}${formatMoneyCompact(Math.abs(profit), currency)}`,
+            pct: balancesHidden ? '••••' : `${sign}${Math.abs(profitPct).toFixed(1)}%`,
+            profit,
+          },
+          { label: 'Income / dividends', value: balancesHidden ? hidden : money(0) },
+        ]}
+      />
 
       <section aria-labelledby="pie-holdings-title">
         <div className="account-section-heading">

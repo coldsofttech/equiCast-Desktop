@@ -61,6 +61,22 @@ class PieHoldingResponse(BaseModel):
     drift_pct: float | None = Field(
         default=None, description="Actual minus target, in percentage points; null if no price."
     )
+    base_currency: str = Field(
+        default="",
+        description="The currency the market quotes in, when it differs from yours; else empty.",
+    )
+    base_price: float | None = Field(
+        default=None, description="Latest price per unit in the base currency; null if unknown."
+    )
+    base_average_price: float | None = Field(
+        default=None, description="Average price per unit in the base currency."
+    )
+    base_cost: float | None = Field(
+        default=None, description="Quantity x average price in the base currency."
+    )
+    base_approximate: bool = Field(
+        default=False, description="True when the base cost uses today's exchange rate."
+    )
 
 
 class PieResponse(BaseModel):

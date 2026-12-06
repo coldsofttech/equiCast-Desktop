@@ -17,12 +17,21 @@ export function LivePrice({ quote, compact = false }) {
   return (
     <div className="live-price" role="status" aria-label="Live price">
       <span className="live-price-value">{formatPrice(quote.price, quote.currency)}</span>
-      {change != null && (
-        <span className={up ? 'live-price-up' : 'live-price-down'}>
-          {up ? '▲' : '▼'} {Math.abs(change * 100).toFixed(2)}%
-        </span>
+      {(change != null || (time && !compact)) && (
+        <div className="live-price-meta">
+          {change != null && (
+            <span className={up ? 'live-price-up' : 'live-price-down'}>
+              {up ? '▲' : '▼'} {Math.abs(change * 100).toFixed(2)}%
+            </span>
+          )}
+          {change != null && time && !compact && (
+            <span className="muted" aria-hidden="true">
+              |
+            </span>
+          )}
+          {time && !compact && <span className="muted live-price-time">Updated {time}</span>}
+        </div>
       )}
-      {time && !compact && <span className="muted live-price-time">Updated {time}</span>}
     </div>
   );
 }

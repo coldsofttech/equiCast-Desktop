@@ -36,8 +36,11 @@ def get_holding_store() -> HoldingStore:
 Holdings = Annotated[HoldingStore, Depends(get_holding_store)]
 
 
-def _response(holding: Holding, valuer: Valuer) -> HoldingResponse:
+def _response(
+    holding: Holding, valuer: Valuer, bought: dict[str, tuple[float, float, str]] | None = None
+) -> HoldingResponse:
     valued = valuer.value(holding)
+    base = valuer.base(holding, (bought or {}).get(holding.ticker.upper()))
     return HoldingResponse(
         id=holding.id,
         ticker=holding.ticker,
@@ -52,6 +55,11 @@ def _response(holding: Holding, valuer: Valuer) -> HoldingResponse:
         value=valued.value,
         profit=valued.profit,
         profit_pct=valued.profit_pct,
+        base_currency=base.currency if base else "",
+        base_price=base.price if base else None,
+        base_average_price=base.average_price if base else None,
+        base_cost=holding.quantity * base.average_price if base else None,
+        base_approximate=base.approximate if base else False,
     )
 
 
@@ -65,7 +73,8 @@ def list_holdings(
     try:
         held = holdings.for_account(user_id, account_id)
         valuer.warm(holding.ticker for holding in held)
-        return [_response(holding, valuer) for holding in held]
+        bought = holdings.bought(user_id, account_id)
+        return [_response(holding, valuer, bought) for holding in held]
     except UnknownAccountError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
@@ -105,3 +114,24 @@ def create_holding(
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
     return _response(holding, valuer)
+
+
+@router.delete(
+    "/{ticker}",
+    summary="Delete a holding",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        status.HTTP_404_NOT_FOUND: {"description": "No such account or holding."},
+    },
+)
+def delete_holding(user_id: UserId, account_id: AccountId, ticker: str, holdings: Holdings) -> None:
+    """Remove a holding kept directly in the account, with its trades.
+
+    Positions of the same ticker inside the account's pies are not touched.
+    """
+    from equicast import NotFoundError
+
+    try:
+        holdings.remove(user_id, account_id, ticker)
+    except NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

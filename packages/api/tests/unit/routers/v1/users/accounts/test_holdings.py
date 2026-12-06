@@ -133,3 +133,13 @@ def test_the_same_ticker_may_be_held_in_another_account(
         f"/api/v1/users/{ids[0]}/accounts/{other['id']}/holdings", json={"ticker": "AAPL"}
     )
     assert response.status_code == 201
+
+
+def test_a_holding_is_deleted(client: TestClient, ids: tuple[int, int]) -> None:
+    client.post(url(ids), json=NEW)
+    assert client.delete(f"{url(ids)}/AAPL").status_code == 204
+    assert client.get(url(ids)).json() == []
+
+
+def test_deleting_a_missing_holding_is_refused(client: TestClient, ids: tuple[int, int]) -> None:
+    assert client.delete(f"{url(ids)}/AAPL").status_code == 404

@@ -42,6 +42,17 @@ class Valuation:
         return self.profit / self.cost * 100 if self.cost > 0 else 0.0
 
 
+@dataclass(frozen=True)
+class BaseValuation:
+    """A holding's price and average cost in the currency its market quotes."""
+
+    currency: str
+    price: float
+    average_price: float
+    #: ``True`` when the cost was worked out at today's exchange rate, not from what was paid.
+    approximate: bool
+
+
 def total_of(valuations: Iterable[Valuation]) -> Valuation:
     """Return the sum of several valuations."""
     items = list(valuations)
@@ -104,6 +115,44 @@ class Valuer:
             return price / divisor
         rate = self._quote(f"{major}{self._currency}=X")
         return price / divisor * rate[0] if rate else None
+
+    def base(
+        self, holding: Holding, bought: tuple[float, float, str] | None = None
+    ) -> BaseValuation | None:
+        """Return a holding in the currency its market quotes, or ``None`` if that is unknown.
+
+        The cost comes from what the buys paid when ``bought`` (shares, amount, currency) is given
+        and in that currency; otherwise it is the cost at today's exchange rate, which is flagged
+        as approximate. A holding quoted in the user's currency has no separate base.
+        """
+        return self.base_of(holding.ticker, holding.average_price, bought)
+
+    def base_of(
+        self,
+        symbol: str,
+        average_price: float,
+        bought: tuple[float, float, str] | None = None,
+    ) -> BaseValuation | None:
+        """Return a symbol held at an average price in the currency its market quotes.
+
+        Works as :meth:`base` for a position that is not an account holding, such as a pie's.
+        """
+        from equicast.imports import split_currency
+
+        quote = self._quote(symbol)
+        if quote is None:
+            return None
+        major, divisor = split_currency(quote[1] or self._currency)
+        if major == self._currency:
+            return None
+        price = quote[0] / divisor
+        if bought and bought[0] > 0 and bought[2] == major:
+            average = bought[1] / bought[0]
+            return BaseValuation(major, price, average, False)
+        user_price = self.price(symbol)
+        if not user_price:
+            return None
+        return BaseValuation(major, price, average_price * price / user_price, True)
 
     def value(self, holding: Holding) -> Valuation:
         """Return a holding's worth, which is its cost while its price is unknown."""

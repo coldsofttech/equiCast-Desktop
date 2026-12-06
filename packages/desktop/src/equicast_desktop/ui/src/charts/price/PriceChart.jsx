@@ -36,6 +36,8 @@ const NO_BARS = [];
  * @param {string} [props.name]
  * @param {string} [props.instrumentType]
  * @param {number | null} [props.livePrice]
+ * @param {number | null} [props.averagePrice] Average price paid, drawn as a dashed line.
+ * @param {string} [props.currency] Currency the instrument is quoted in.
  * @param {number} [props.refreshMinutes]
  * @param {string} [props.defaultPeriod]
  */
@@ -44,6 +46,8 @@ export function PriceChart({
   name = '',
   instrumentType = '',
   livePrice = null,
+  averagePrice = null,
+  currency,
   refreshMinutes = 5,
   defaultPeriod = 'MAX',
 }) {
@@ -258,6 +262,8 @@ export function PriceChart({
         compare={compare}
         compareGain={compareGain}
         current={current}
+        average={comparing ? null : averagePrice}
+        currency={currency}
       />
       {compareError && (
         <p className="login-error" role="alert">
@@ -280,6 +286,7 @@ export function PriceChart({
           comparing={comparing}
           candles={candles}
           current={current}
+          average={averagePrice}
           hover={hover}
           shown={shown}
           eventsOn={eventsOn}

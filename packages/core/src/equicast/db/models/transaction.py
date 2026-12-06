@@ -39,3 +39,7 @@ class TransactionTable(Base):
     #: The price per share in the default currency, with a buy's fees; ``None`` before it was kept.
     cost_price: Mapped[float | None] = mapped_column(default=None)
     dedup_key: Mapped[str]
+    #: When the trade was last edited; ``None`` if it never was.
+    edited_at: Mapped[str | None] = mapped_column(default=None)
+    #: When the trade was deleted; a deleted trade stays here for audit but no longer counts.
+    deleted_at: Mapped[str | None] = mapped_column(default=None)

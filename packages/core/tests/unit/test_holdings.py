@@ -7,7 +7,12 @@ import pytest
 from equicast import holdings
 from equicast.accounts import AccountStore
 from equicast.config import catalog
-from equicast.errors import HoldingExistsError, UnknownAccountError, ValidationError
+from equicast.errors import (
+    HoldingExistsError,
+    UnknownAccountError,
+    UnknownHoldingError,
+    ValidationError,
+)
 from equicast.holdings import HoldingStore, _holding, _validate
 from equicast.models import Holding
 from equicast.security import passwords as password_module
@@ -353,3 +358,21 @@ def test_holdings_are_immutable(world: World) -> None:
 
 def test_module_exposes_the_store() -> None:
     assert holdings.HoldingStore is HoldingStore
+
+
+def test_removing_a_holding_leaves_the_others(world: World) -> None:
+    world.holdings.add(world.alice, world.alice_isa, "AAPL")
+    world.holdings.add(world.alice, world.alice_isa, "MSFT")
+    world.holdings.remove(world.alice, world.alice_isa, "aapl")
+    assert [h.ticker for h in world.holdings.for_account(world.alice, world.alice_isa)] == ["MSFT"]
+
+
+def test_removing_a_missing_holding_is_refused(world: World) -> None:
+    with pytest.raises(UnknownHoldingError):
+        world.holdings.remove(world.alice, world.alice_isa, "AAPL")
+
+
+def test_removing_a_holding_needs_the_users_own_account(world: World) -> None:
+    world.holdings.add(world.alice, world.alice_isa, "AAPL")
+    with pytest.raises(UnknownAccountError):
+        world.holdings.remove(world.bob, world.alice_isa, "AAPL")

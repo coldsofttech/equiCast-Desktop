@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     )
     from equicast_api.schemas.v1.market.instruments.news import NewsArticleResponse, NewsResponse
     from equicast_api.schemas.v1.market.instruments.price import (
+        CloseResponse,
         HistoryResponse,
         IntradayResponse,
         LiveQuoteResponse,
@@ -149,6 +150,7 @@ _EXPORTS = {
         "NewsResponse",
     ),
     "equicast_api.schemas.v1.market.instruments.price": (
+        "CloseResponse",
         "HistoryResponse",
         "IntradayResponse",
         "LiveQuoteResponse",
@@ -260,6 +262,7 @@ __all__ = [
     "EventsResponse",
     "ExchangeResponse",
     "GroupResponse",
+    "CloseResponse",
     "HistoryResponse",
     "HoldingCreate",
     "HoldingResponse",

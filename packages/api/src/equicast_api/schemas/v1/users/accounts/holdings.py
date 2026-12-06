@@ -33,3 +33,20 @@ class HoldingResponse(BaseModel):
     )
     profit: float = Field(default=0, description="Value minus cost, in your currency.")
     profit_pct: float = Field(default=0, description="Profit as a percentage of cost.")
+    base_currency: str = Field(
+        default="",
+        description="The currency the market quotes in, when it differs from yours; else empty.",
+    )
+    base_price: float | None = Field(
+        default=None, description="Latest price per unit in the base currency; null if unknown."
+    )
+    base_average_price: float | None = Field(
+        default=None, description="Average price paid per unit in the base currency."
+    )
+    base_cost: float | None = Field(
+        default=None, description="Quantity x average price in the base currency."
+    )
+    base_approximate: bool = Field(
+        default=False,
+        description="True when the base cost uses today's exchange rate, not what was paid.",
+    )

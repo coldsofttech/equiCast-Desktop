@@ -4,8 +4,20 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ## [Unreleased]
 
+### Added
+
+- Picking a date on a transaction fills in that day's closing price and exchange rate, which you can still change.
+- The holding page has a Transactions section below About listing your trades with their type, shares, prices, exchange rate and value, with add, edit and delete.
+- The holding page has an Owned Shares section listing where you hold the stock, in accounts and pies, with shares, average price, invested, value and profit or loss, and a way to remove it from an account; it shows the chosen account, with See all accounts to list every one.
+- The holding page shows a summary of total value, invested, shares, average price, profit or loss and income for the chosen account, each in your currency and the market's.
+- The frozen title bar on a holding you own now also shows its total value and profit or loss %, with shares and the profit or loss amount on wide windows.
+- A holding page shows a coloured chip with the account that owns it, with a list to switch when several accounts hold it.
+- The price chart on a holding page draws a dashed amber line for the selected account's average price, with an "Average price" entry beside the current price.
+
 ### Changed
 
+- The holding page's frozen title bar also shows the account chip.
+- Prices beside the holding chart show their currency, and the live price's change and update time share one line.
 - The import review page has a title bar that stays in view while you scroll, showing "Import" and the account name.
 - A pie's holdings and an account's pies can be sorted by name, total value, or profit or loss, and the pie page shows a spinner while loading.
 - An account's pies show only their holding count, and a new pie shows £0.00 instead of NaN.

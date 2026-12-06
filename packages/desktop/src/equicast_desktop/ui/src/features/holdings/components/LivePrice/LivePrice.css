@@ -10,6 +10,13 @@
   font-weight: 700;
 }
 
+.live-price-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
 .live-price-up {
   color: #22c55e;
 }

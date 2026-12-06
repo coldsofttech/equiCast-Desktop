@@ -52,11 +52,14 @@ if TYPE_CHECKING:
         MarketSettings,
         Pie,
         PieHolding,
+        Transaction,
+        TransactionPage,
         User,
     )
     from equicast.pies import PieStore
     from equicast.settings import AppSettingsStore, SettingsStore
     from equicast.ticker_mapping import TickerMapper
+    from equicast.transactions import TransactionStore
     from equicast.users import UserStore
 
 __all__ = [
@@ -97,6 +100,9 @@ __all__ = [
     "SettingsStore",
     "TickerMapper",
     "TooManyAttemptsError",
+    "Transaction",
+    "TransactionPage",
+    "TransactionStore",
     "UnknownAccountError",
     "UnknownHoldingError",
     "UnknownImportError",
@@ -156,11 +162,14 @@ _EXPORTS = {
         "MarketSettings",
         "Pie",
         "PieHolding",
+        "Transaction",
+        "TransactionPage",
         "User",
     ),
     "equicast.pies": ("PieStore",),
     "equicast.settings": ("AppSettingsStore", "SettingsStore"),
     "equicast.ticker_mapping": ("TickerMapper",),
+    "equicast.transactions": ("TransactionStore",),
     "equicast.users": ("UserStore",),
 }
 _LAZY = {name: module for module, names in _EXPORTS.items() for name in names}

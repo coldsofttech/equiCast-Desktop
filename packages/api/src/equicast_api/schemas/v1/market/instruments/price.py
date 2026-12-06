@@ -1,5 +1,6 @@
 """Market status and prices."""
 
+from datetime import date as Day
 from datetime import datetime
 
 from pydantic import BaseModel, Field
@@ -37,6 +38,21 @@ class HistoryResponse(BaseModel):
     high: list[float] = Field(description="Highest prices.", examples=[[345.34]])
     low: list[float] = Field(description="Lowest prices.", examples=[[309.9]])
     close: list[float] = Field(description="Closing prices.", examples=[[341.07]])
+
+
+class CloseResponse(BaseModel):
+    """The close on or before a day, with the exchange rate to another currency if asked."""
+
+    date: Day | None = Field(
+        description="The trading day the close is from. Null if the vendor has no close.",
+        examples=["2026-12-04"],
+    )
+    close: float | None = Field(description="Closing price.", examples=[345.87])
+    fx_rate: float | None = Field(
+        default=None,
+        description="Exchange rate from the instrument's currency to `to` on that day.",
+        examples=[0.79],
+    )
 
 
 class IntradayResponse(BaseModel):

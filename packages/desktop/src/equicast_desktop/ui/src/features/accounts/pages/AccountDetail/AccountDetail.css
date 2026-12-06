@@ -6,56 +6,6 @@
   border-color: var(--border-dashed);
 }
 
-.account-summary {
-  display: grid;
-  grid-template-columns: auto repeat(3, minmax(0, 1fr));
-  align-items: end;
-  gap: 1.5rem 0;
-  margin: 1.5rem 0 2rem;
-}
-
-.account-summary dt {
-  color: var(--muted);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.account-summary dd {
-  margin: 0.25rem 0 0;
-}
-
-.account-summary-stat {
-  padding: 0 1.5rem;
-  border-left: 1px solid var(--border);
-}
-
-.account-summary-hero {
-  padding-right: 1.5rem;
-}
-
-.account-summary-value,
-.account-summary-figure {
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.account-summary-value {
-  font-size: 3.5rem;
-  line-height: 1.1;
-}
-
-.account-summary-figure {
-  font-size: 1.6rem;
-}
-
-.account-summary-pct {
-  margin-left: 0.5rem;
-  font-size: 0.95rem;
-  font-weight: 500;
-}
-
 .account-sections {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

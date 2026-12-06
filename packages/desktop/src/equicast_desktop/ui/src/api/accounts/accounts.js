@@ -46,6 +46,17 @@ export const listHoldings = (userId, accountId) =>
   request(`/users/${userId}/accounts/${accountId}/holdings`);
 
 /**
+ * Remove a holding kept directly in an account, with its trades.
+ * @param {number} userId
+ * @param {number} accountId
+ * @param {string} ticker
+ */
+export const deleteHolding = (userId, accountId, ticker) =>
+  request(`/users/${userId}/accounts/${accountId}/holdings/${encodeURIComponent(ticker)}`, {
+    method: 'DELETE',
+  });
+
+/**
  * @param {number} userId
  * @param {number} accountId
  * @param {{ticker: string, name: string, exchange: string, instrument_type: string, website: string}} holding

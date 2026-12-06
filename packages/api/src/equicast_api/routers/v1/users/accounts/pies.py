@@ -19,7 +19,7 @@ from equicast_api.schemas.v1 import (
 )
 
 if TYPE_CHECKING:
-    from equicast import Pie, PieHolding
+    from equicast import Pie, PieHolding, Valuer
 
 router = APIRouter(prefix="/users/{user_id}/accounts/{account_id}/pies", tags=["pies"])
 
@@ -59,7 +59,8 @@ def _response(pie: Pie) -> PieResponse:
     return PieResponse(id=pie.id, name=pie.name, description=pie.description, icon=pie.icon)
 
 
-def _holding_response(holding: PieHolding) -> PieHoldingResponse:
+def _holding_response(holding: PieHolding, valuer: Valuer) -> PieHoldingResponse:
+    base = valuer.base_of(holding.symbol, holding.average_price) if holding.quantity else None
     return PieHoldingResponse(
         symbol=holding.symbol,
         target_pct=holding.target_pct,
@@ -69,6 +70,11 @@ def _holding_response(holding: PieHolding) -> PieHoldingResponse:
         value=holding.value,
         actual_pct=holding.actual_pct,
         drift_pct=holding.drift_pct,
+        base_currency=base.currency if base else "",
+        base_price=base.price if base else None,
+        base_average_price=base.average_price if base else None,
+        base_cost=holding.quantity * base.average_price if base else None,
+        base_approximate=base.approximate if base else False,
     )
 
 
@@ -193,7 +199,7 @@ def import_into_pie(
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
-    return [_holding_response(holding) for holding in holdings]
+    return [_holding_response(holding, valued) for holding in holdings]
 
 
 @router.post(
@@ -223,7 +229,7 @@ def export_from_pie(
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
-    return [_holding_response(holding) for holding in holdings]
+    return [_holding_response(holding, valued) for holding in holdings]
 
 
 @router.get("/{pie_id}/holdings", summary="List a pie's holdings", responses=PIE_ERRORS)
@@ -241,7 +247,7 @@ def list_pie_holdings(
         holdings = pies.holdings(user_id, account_id, pie_id, valued.price)
     except NotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    return [_holding_response(holding) for holding in holdings]
+    return [_holding_response(holding, valued) for holding in holdings]
 
 
 @router.put("/{pie_id}/holdings", summary="Replace a pie's allocations", responses=REPLACE_ERRORS)
@@ -275,4 +281,4 @@ def replace_pie_holdings(
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
-    return [_holding_response(holding) for holding in holdings]
+    return [_holding_response(holding, valued) for holding in holdings]

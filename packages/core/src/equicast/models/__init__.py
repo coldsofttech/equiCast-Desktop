@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from equicast.models.pie import Pie
     from equicast.models.pie_holding import PieHolding
     from equicast.models.settings import GeneralSettings, MarketSettings
+    from equicast.models.transaction import Transaction, TransactionOriginal, TransactionPage
     from equicast.models.user import User
 
 __all__ = [
@@ -25,6 +26,9 @@ __all__ = [
     "Pie",
     "PieHolding",
     "PriceRange",
+    "Transaction",
+    "TransactionOriginal",
+    "TransactionPage",
     "User",
 ]
 
@@ -37,6 +41,7 @@ _EXPORTS = {
     "equicast.models.pie": ("Pie",),
     "equicast.models.pie_holding": ("PieHolding",),
     "equicast.models.settings": ("GeneralSettings", "MarketSettings"),
+    "equicast.models.transaction": ("Transaction", "TransactionOriginal", "TransactionPage"),
     "equicast.models.user": ("User",),
 }
 _LAZY = {name: module for module, names in _EXPORTS.items() for name in names}
