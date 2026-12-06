@@ -261,6 +261,7 @@ class ImportRepository:
                             price=trade.price,
                             currency=trade.currency,
                             fx_rate=trade.fx_rate,
+                            fx_rate_date=trade.fx_rate_date,
                             sdrt=trade.sdrt,
                             fx_fee=trade.fx_fee,
                             cost_price=cost_price(trade),

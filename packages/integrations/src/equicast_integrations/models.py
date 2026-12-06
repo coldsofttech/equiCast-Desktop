@@ -28,6 +28,8 @@ class TradeRow:
     so the same trade in two overlapping files is only counted once. ``fx_rate`` is the rate from
     the instrument's currency to the default currency; ``sdrt`` and ``fx_fee`` are in the default
     currency. ``isin`` and ``name`` are what the file says about the instrument, when it does.
+    ``fx_rate_date`` is the day of the rate when the import looked it up, and ``None`` when the
+    file gave the rate or none was needed.
     """
 
     row_number: int
@@ -43,6 +45,7 @@ class TradeRow:
     dedup_key: str
     isin: str | None = None
     name: str | None = None
+    fx_rate_date: str | None = None
 
 
 @dataclass(frozen=True)

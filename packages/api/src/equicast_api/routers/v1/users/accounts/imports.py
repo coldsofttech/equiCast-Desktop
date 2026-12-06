@@ -6,6 +6,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, Annotated, Any
 
 from equicast import ImportStore
+from equicast.imports import cost_price
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 
 from equicast_api.routers.v1.ids import AccountId, UserId
@@ -93,6 +94,8 @@ def _trade(row: TradeRow) -> ImportTradeResponse:
         price=row.price,
         currency=row.currency,
         fx_rate=row.fx_rate,
+        fx_rate_date=row.fx_rate_date,
+        average_price=cost_price(row),
         sdrt=row.sdrt,
         fx_fee=row.fx_fee,
     )
@@ -163,9 +166,19 @@ def preview_import(
             return None
         return quote.price if quote and quote.price > 0 else None
 
+    def rate_on(currency: str, default: str, day: str) -> float | None:
+        try:
+            bars = market.history(f"{currency}{default}=X")
+        except Exception:
+            return None
+        earlier = [bar for bar in bars if bar.day.isoformat() <= day]
+        # A trade older than the history gets the first rate.
+        found = earlier[-1] if earlier else (bars[0] if bars else None)
+        return found.close if found and found.close > 0 else None
+
     try:
         preview = imports.preview(
-            user_id, account_id, body.source, body.content.encode(), find, rate
+            user_id, account_id, body.source, body.content.encode(), find, rate, rate_on
         )
     except UnknownAccountError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

@@ -491,6 +491,7 @@ class ImportStore:
         content: bytes,
         search: Search | None = None,
         rate: Callable[[str, str], float | None] | None = None,
+        rate_on: Callable[[str, str, str], float | None] | None = None,
     ) -> ImportPreview:
         """Read a file and work out what it would write, without writing it.
 
@@ -499,7 +500,9 @@ class ImportStore:
         the instrument without one rather than failing the preview. ``rate`` returns the current
         rate from one currency to another; with it, the prices of an average-price file in
         another currency than the user's are converted, and a row whose rate cannot be found is
-        left out as invalid. A row with no currency is taken as already in the user's.
+        left out as invalid. A row with no currency is taken as already in the user's. ``rate_on``
+        returns the rate on a day (``YYYY-MM-DD``); with it, a trade in another currency than the
+        user's, and without a rate of its own, is converted at the rate on its trade date.
 
         Raises:
             ValidationError: If the source is unknown, the file is too large, too long or
@@ -549,6 +552,8 @@ class ImportStore:
         rates: dict[str, float] = {}
         if rate is not None:
             rows = self._convert(user_id, rows, invalid, rates, rate)
+        if rate_on is not None:
+            rows = self._convert_trades(user_id, rows, invalid, rate_on)
 
         already: list[str] = []
         if done:
@@ -613,6 +618,36 @@ class ImportStore:
                 invalid.append(InvalidRow(row.row_number, row.ticker, reason))
             else:
                 kept.append(row)
+        return kept
+
+    def _convert_trades(
+        self,
+        user_id: int,
+        rows: list[AveragePriceRow | TradeRow],
+        invalid: list[InvalidRow],
+        rate_on: Callable[[str, str, str], float | None],
+    ) -> list[AveragePriceRow | TradeRow]:
+        """Give each foreign trade without a rate the rate on its trade date; drop those missing."""
+        user = self._users.find_by_id(user_id)
+        default = (user.currency if user else "GBP").upper()
+        found: dict[tuple[str, str], float | None] = {}
+        kept: list[AveragePriceRow | TradeRow] = []
+        for row in rows:
+            if not isinstance(row, TradeRow) or not row.currency or row.fx_rate:
+                kept.append(row)
+                continue
+            major = split_currency(row.currency)[0]
+            if major == default:
+                kept.append(row)
+                continue
+            key = (major, row.trade_date)
+            if key not in found:
+                found[key] = rate_on(major, default, row.trade_date)
+            if found[key]:
+                kept.append(replace(row, fx_rate=found[key], fx_rate_date=row.trade_date))
+            else:
+                reason = f"No exchange rate from {major} to {default} on {row.trade_date}"
+                invalid.append(InvalidRow(row.row_number, row.ticker, reason))
         return kept
 
     def remap(

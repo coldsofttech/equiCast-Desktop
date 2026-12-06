@@ -117,6 +117,12 @@ class ImportTradeResponse(BaseModel):
     price: float = Field(description="Price in the instrument's currency.")
     currency: str | None = None
     fx_rate: float | None = None
+    fx_rate_date: str | None = Field(
+        default=None, description="YYYY-MM-DD of the rate when it was looked up; else null."
+    )
+    average_price: float = Field(
+        description="Price per share in your currency, with a buy's fees; `price` if not converted."
+    )
     sdrt: float | None = None
     fx_fee: float | None = None
 

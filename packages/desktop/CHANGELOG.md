@@ -6,6 +6,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Changed
 
+- The trades of an import show their original price, exchange rate and average price in your currency.
 - The dashboard shows each account's real value, profit or loss and pie and holding counts, and a net worth total.
 - The account page's summary shows a large Value with Invested, Profit/loss and Income beneath it, instead of three cards.
 

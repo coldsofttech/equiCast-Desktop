@@ -230,3 +230,26 @@ def test_the_rows_of_an_ignored_ticker_are_not_counted_as_imported(world: World)
     again = world.imports.preview(world.alice, world.isa, "average_price", CSV)
 
     assert [i.source_ticker for i in again.instruments] == ["MSFT"]
+
+
+def test_a_foreign_trade_is_converted_at_the_rate_on_its_trade_date(world: World) -> None:
+    csv = (
+        b"date,ticker,type,no_of_shares,price_native,currency,external_id\n"
+        b"2024-01-15,AAPL,BUY,10,100,USD,a\n"
+        b"2024-02-15,MSFT,BUY,5,50,USD,b\n"
+    )
+    days: list[str] = []
+
+    def rate_on(currency: str, default: str, day: str) -> float | None:
+        days.append(day)
+        return 0.8 if day == "2024-01-15" else None
+
+    preview = world.imports.preview(
+        world.alice, world.isa, "trades", csv, rate_on=rate_on
+    )
+
+    assert [(t.ticker, t.fx_rate, t.fx_rate_date) for t in preview.trades] == [
+        ("AAPL", 0.8, "2024-01-15")
+    ]
+    assert "2024-01-15" in days
+    assert [r.ticker for r in preview.invalid_rows] == ["MSFT"]

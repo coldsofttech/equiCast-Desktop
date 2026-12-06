@@ -30,6 +30,8 @@ class TransactionTable(Base):
     price: Mapped[float]
     currency: Mapped[str | None] = mapped_column(default=None)
     fx_rate: Mapped[float | None] = mapped_column(default=None)
+    #: The day of ``fx_rate`` when it was looked up at import; ``None`` when the file gave it.
+    fx_rate_date: Mapped[str | None] = mapped_column(default=None)
     sdrt: Mapped[float | None] = mapped_column(default=None)
     fx_fee: Mapped[float | None] = mapped_column(default=None)
     #: The price per share in the default currency, with a buy's fees; ``None`` before it was kept.

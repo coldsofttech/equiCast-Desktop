@@ -21,7 +21,8 @@ import { SortHeader } from '../../../screener/components/ScreenerResults/SortHea
  * @typedef {{ name: string, type: string, icon: string, currency: string }} Details
  * @typedef {{ row_number: number, ticker: string | null, reason: string }} InvalidRow
  * @typedef {{ row_number: number, trade_date: string, ticker: string, side: string,
- *   no_of_shares: number, price: number, currency: string | null }} Trade
+ *   no_of_shares: number, price: number, currency: string | null, fx_rate?: number | null,
+ *   fx_rate_date?: string | null, average_price?: number }} Trade
  * @typedef {{ source_ticker: string, isin: string | null, currency: string | null,
  *   symbol: string | null, match: string, candidates: string[], rows: number }} Instrument
  * @typedef {{ row_number: number, ticker: string, action: string }} CorporateAction
@@ -133,7 +134,13 @@ function TradeTable({ trades, label, currency, details }) {
             Shares
           </th>
           <th scope="col" className="num">
-            Price
+            Original price
+          </th>
+          <th scope="col" className="num">
+            FX rate
+          </th>
+          <th scope="col" className="num">
+            Average price
           </th>
         </tr>
       </thead>
@@ -162,6 +169,10 @@ function TradeTable({ trades, label, currency, details }) {
             </td>
             <td className="num">{trade.no_of_shares}</td>
             <td className="num">{formatPrice(trade.price, trade.currency || currency)}</td>
+            <td className="num" title={trade.fx_rate_date ? `Rate on ${trade.fx_rate_date}` : undefined}>
+              {trade.fx_rate ?? '–'}
+            </td>
+            <td className="num">{formatPrice(trade.average_price ?? trade.price, currency)}</td>
           </tr>
         ))}
       </tbody>
