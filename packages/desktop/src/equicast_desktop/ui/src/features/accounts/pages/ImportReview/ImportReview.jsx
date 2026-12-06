@@ -469,11 +469,14 @@ export function ImportReview({ user }) {
 
   return (
     <section className="profile" aria-labelledby="import-review-title">
+      <div className="import-titlebar">
+        <h2 id="import-review-title" className="import-titlebar-title">
+          Import
+        </h2>
+        {accountName && <span className="chip">{accountName}</span>}
+      </div>
       <div className="page-heading">
         <div>
-          <h2 id="import-review-title" className="eyebrow">
-            Import
-          </h2>
           <h1 className="page-title">Review your import</h1>
           <p className="muted">
             {accountName ? `Into ${accountName}. ` : ''}

@@ -6,6 +6,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Changed
 
+- The import review page has a title bar that stays in view while you scroll, showing "Import" and the account name.
 - A pie's holdings and an account's pies can be sorted by name, total value, or profit or loss, and the pie page shows a spinner while loading.
 - An account's pies show only their holding count, and a new pie shows £0.00 instead of NaN.
 - The trades of an import show their original price, exchange rate and average price in your currency.
