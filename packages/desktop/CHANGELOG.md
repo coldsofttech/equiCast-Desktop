@@ -4,6 +4,10 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ## [Unreleased]
 
+### Changed
+
+- The account page's summary shows a large Value with Invested, Profit/loss and Income beneath it, instead of three cards.
+
 ### Added
 
 - Profit/loss and profit/loss % show in green for a profit and red for a loss on the account, accounts list and pie pages.

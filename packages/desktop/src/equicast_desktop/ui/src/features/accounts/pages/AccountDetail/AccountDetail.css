@@ -8,14 +8,16 @@
 
 .account-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-  margin: 1.5rem 0;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 1.5rem 0;
+  margin: 1.5rem 0 2rem;
 }
 
 .account-summary dt {
   color: var(--muted);
   font-size: 0.75rem;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
@@ -23,9 +25,35 @@
   margin: 0.25rem 0 0;
 }
 
-.account-summary-value {
-  font-size: 1.9rem;
+.account-summary-stat {
+  padding: 0 1.5rem;
+  border-left: 1px solid var(--border);
+}
+
+.account-summary-hero {
+  padding-right: 1.5rem;
+}
+
+.account-summary-value,
+.account-summary-figure {
   font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.account-summary-value {
+  font-size: 3.5rem;
+  line-height: 1.1;
+}
+
+.account-summary-figure {
+  font-size: 1.6rem;
+}
+
+.account-summary-pct {
+  margin-left: 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 500;
 }
 
 .account-sections {
@@ -105,6 +133,12 @@
   .account-summary,
   .account-sections {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .account-summary-hero,
+  .account-summary-stat {
+    padding: 0;
+    border-left: 0;
   }
 }
 
@@ -189,11 +223,6 @@
 
 .account-detail-heading {
   margin-top: 0.75rem;
-}
-
-.account-summary .profile-card {
-  align-content: start;
-  margin-top: 0;
 }
 
 .account-danger {

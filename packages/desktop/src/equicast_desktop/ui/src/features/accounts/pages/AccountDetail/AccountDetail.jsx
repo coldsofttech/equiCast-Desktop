@@ -235,33 +235,38 @@ export function AccountDetail({ user, balancesHidden = false }) {
       )}
 
       <dl className="account-summary">
-        <div className="profile-card">
+        <div className="account-summary-hero">
           <dt>Value</dt>
           <dd className="account-summary-value">
             {balancesHidden ? hidden : money(account.value)}
           </dd>
-          <dd className="muted">Invested {balancesHidden ? hidden : money(account.cost)}</dd>
         </div>
-        <div className="profile-card">
+        <div className="account-summary-stat">
+          <dt>Invested</dt>
+          <dd className="account-summary-figure">
+            {balancesHidden ? hidden : money(account.cost)}
+          </dd>
+        </div>
+        <div className="account-summary-stat">
           <dt>Profit / loss</dt>
-          <dd className={profitClass(pricing ? 0 : account.profit, 'account-summary-value')}>
+          <dd className={profitClass(pricing ? 0 : account.profit, 'account-summary-figure')}>
             {balancesHidden
               ? hidden
               : pricing
                 ? 'Loading…'
                 : `${totalSign}${money(Math.abs(account.profit))}`}
-          </dd>
-          <dd className={profitClass(pricing ? 0 : account.profit, 'muted')}>
-            {balancesHidden
-              ? '••••'
-              : pricing
-                ? 'Loading…'
-                : `${totalSign}${Math.abs(account.profit_pct).toFixed(1)}%`}
+            <span className="account-summary-pct">
+              {balancesHidden
+                ? '••••'
+                : pricing
+                  ? ''
+                  : `${totalSign}${Math.abs(account.profit_pct).toFixed(1)}%`}
+            </span>
           </dd>
         </div>
-        <div className="profile-card">
+        <div className="account-summary-stat">
           <dt>Income / dividends</dt>
-          <dd className="account-summary-value">{balancesHidden ? hidden : money(0)}</dd>
+          <dd className="account-summary-figure">{balancesHidden ? hidden : money(0)}</dd>
         </div>
       </dl>
 
