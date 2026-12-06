@@ -11,6 +11,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- A sort button beside Add on an account's Holdings: Alphabetical, Total value, Profit/loss (amount or %), with a repeat click flipping the direction; your choice is remembered.
 - Profit/loss and profit/loss % show in green for a profit and red for a loss on the account, accounts list and pie pages.
 - An account's value, profit/loss and profit/loss % (and each holding's) show live figures from the app's calculations, refreshed on your Live price refresh setting; the Accounts list shows the same totals.
 - The import review shows the original price (on wide windows), the FX rate and the average price in your currency for an Average Price file.

@@ -22,6 +22,14 @@ import { useRefreshTick } from '../../hooks/useRefreshTick.js';
 import { PieForm } from '../../components/PieForm/PieForm.jsx';
 import { PageLoading } from '../../../../shared/components/PageLoading/PageLoading.jsx';
 import { Spotlight } from '../../../../shared/components/Spotlight/Spotlight.jsx';
+import { SortMenu } from '../../../../shared/components/SortMenu/SortMenu.jsx';
+import {
+  chooseHoldingSort,
+  HOLDING_SORT_OPTIONS,
+  loadHoldingSort,
+  saveHoldingSort,
+  sortHoldings,
+} from '../../utils/sortHoldings.js';
 
 /**
  * @typedef {{ id: number, name: string, description: string, icon: string, account_type: string, vendor: string,
@@ -60,6 +68,13 @@ export function AccountDetail({ user, balancesHidden = false }) {
   const [busy, setBusy] = useState(false);
   const [holdings, setHoldings] = useState(/** @type {Holding[]} */ ([]));
   const [addingHolding, setAddingHolding] = useState(false);
+  const [holdingSort, setHoldingSort] = useState(loadHoldingSort);
+  /** @param {string} key */
+  const chooseSort = (key) => {
+    const next = chooseHoldingSort(holdingSort, key);
+    setHoldingSort(next);
+    saveHoldingSort(next);
+  };
   const importFile = useImportFile(user.id);
   const tick = useRefreshTick(
     user.live_refresh_minutes ?? 5,
@@ -334,15 +349,23 @@ export function AccountDetail({ user, balancesHidden = false }) {
             <h2 id="holdings-title" className="account-section-title">
               Holdings
             </h2>
-            <button
-              type="button"
-              className="button-outline account-add"
-              aria-label="Add Holding"
-              title="Add Holding"
-              onClick={() => setAddingHolding(true)}
-            >
-              <BsPlusLg aria-hidden="true" />
-            </button>
+            <div className="account-section-actions">
+              <SortMenu
+                label="Sort holdings"
+                options={HOLDING_SORT_OPTIONS}
+                sort={holdingSort}
+                onSelect={chooseSort}
+              />
+              <button
+                type="button"
+                className="button-outline account-add"
+                aria-label="Add Holding"
+                title="Add Holding"
+                onClick={() => setAddingHolding(true)}
+              >
+                <BsPlusLg aria-hidden="true" />
+              </button>
+            </div>
           </div>
           {holdings.length === 0 ? (
             <div className="profile-card">
@@ -353,7 +376,7 @@ export function AccountDetail({ user, balancesHidden = false }) {
             </div>
           ) : (
             <ul className="holding-list">
-              {holdings.map((holding) => {
+              {sortHoldings(holdings, holdingSort).map((holding) => {
                 // Until its live price arrives, a holding is valued at what it cost.
                 const { value, profit, profit_pct: percent } = holding;
                 return (
