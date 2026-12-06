@@ -84,7 +84,7 @@ async function confirmDelete() {
   await screen.findByRole('heading', { name: 'Main ISA' });
   await user.click(screen.getByRole('button', { name: 'Delete account' }));
   const drawer = /** @type {HTMLElement} */ (
-    screen.getByText(/permanently delete/).closest('.drawer-form')
+    screen.getByText(/permanently delete/).closest('.spotlight-confirm')
   );
   await user.click(within(drawer).getByRole('button', { name: 'Delete account' }));
 }

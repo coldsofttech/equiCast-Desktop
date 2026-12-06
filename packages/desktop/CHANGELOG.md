@@ -6,6 +6,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- Confirming an account deletion in a search-style popup instead of a side panel.
 - Choosing the file type (auto-detect, generic or Trading 212) from a search-style popup when importing, on an account and in Settings.
 - Importing a Trading 212 export: the review shows the market symbol matched to each ticker, lets you correct or find one, lists the rows that are not trades and warns about splits and similar.
 - A **Ticker mappings** card in Settings to search, change and delete the symbols equiCast remembers for a broker's tickers.

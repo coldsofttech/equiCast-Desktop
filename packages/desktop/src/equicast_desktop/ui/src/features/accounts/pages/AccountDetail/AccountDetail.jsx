@@ -333,8 +333,9 @@ export function AccountDetail({ user, balancesHidden = false }) {
         />
       </Spotlight>
 
-      <Drawer open={confirming} title="Delete account" onClose={closeConfirm}>
-        <div className="drawer-form">
+      <Spotlight open={confirming} label="Delete account" onClose={closeConfirm}>
+        <div className="spotlight-confirm">
+          <h2>Delete account</h2>
           <p>
             This will permanently delete <strong>{account.name}</strong>. This action cannot be
             undone.
@@ -348,12 +349,17 @@ export function AccountDetail({ user, balancesHidden = false }) {
             <button type="button" className="settings-delete" disabled={busy} onClick={remove}>
               Delete account
             </button>
-            <button type="button" className="button-outline" onClick={closeConfirm}>
+            <button
+              type="button"
+              className="button-outline"
+              data-autofocus
+              onClick={closeConfirm}
+            >
               Cancel
             </button>
           </div>
         </div>
-      </Drawer>
+      </Spotlight>
     </section>
   );
 }

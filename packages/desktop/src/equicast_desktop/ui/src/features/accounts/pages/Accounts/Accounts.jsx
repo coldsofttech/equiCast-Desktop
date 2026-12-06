@@ -81,7 +81,12 @@ export function Accounts({ user, balancesHidden = false }) {
                       <strong>{account.name}</strong>
                     </Link>{' '}
                     <span className="chip">{account.account_type}</span>
-                    {account.vendor && <span className="muted"> {account.vendor}</span>}
+                    {account.vendor && (
+                      <>
+                        {' '}
+                        <span className="chip">{account.vendor}</span>
+                      </>
+                    )}
                     {account.description && (
                       <span className="account-card-meta muted">{account.description}</span>
                     )}

@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Trading 212 history also imports into accounts that keep every transaction, one entry per trade, without repeating trades you already imported.
 - Import your Trading 212 history into an account, with each ticker matched to a market symbol you can correct and equiCast remembers (**Settings, Ticker mappings**).
 - Import a CSV of dated buys and sells into an account, skipping trades already imported.
 - Import holdings from a CSV of tickers, shares and average prices into an account, from the account page or Settings.

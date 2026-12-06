@@ -24,6 +24,22 @@
   animation: spotlight-in 0.18s ease-out;
 }
 
+.spotlight-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem;
+}
+
+.spotlight-confirm h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.spotlight-confirm p {
+  margin: 0;
+}
+
 @keyframes spotlight-fade {
   from {
     opacity: 0;

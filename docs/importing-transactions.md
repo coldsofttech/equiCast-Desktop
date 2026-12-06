@@ -4,7 +4,7 @@ How a CSV becomes holdings. For what users see, read the Accounts section of the
 
 ## Scope today
 
-Steps 1 to 3: a CSV of positions (`average_price` source), of dated trades (`trades` source) or the Trading 212 History export (`trading212` source) into an **account**, with a saved ticker mapping. Importing into a pie is not built. A Trading 212 file goes through the same replay and ledger in either cost-basis mode; step 4 adds its own tests for the per-transaction mode.
+Steps 1 to 4: a CSV of positions (`average_price` source), of dated trades (`trades` source) or the Trading 212 History export (`trading212` source) into an **account**, with a saved ticker mapping. Importing into a pie is not built. A Trading 212 file goes through the same replay and ledger in either cost-basis mode.
 
 ## The file
 
@@ -46,7 +46,7 @@ Export it from Trading 212 under **Settings, History, Export** with orders inclu
 - **Fees**: `Stamp duty reserve tax` and `Currency conversion fee` are read as already in your default currency. They are kept on the ledger entry, not applied to the average price.
 - **GBX** is read as `GBp`.
 - **Dedup**: the order `ID` is the trade's key (`t212:<ID>`), so several exports, one per year, import cleanly and a trade in two of them counts once. A row with no `ID` falls back to a hash of the trade.
-- **Order**: in average-cost mode each file is folded into what the account holds, so the quantities agree whatever order files are imported in, but the average price follows the order, because a later file's older trades are not placed by date among the earlier ones. Import files oldest first.
+- **Order**: in average-cost mode each file is folded into what the account holds, so the quantities agree whatever order files are imported in, but the average price follows the order, because a later file's older trades are not placed by date among the earlier ones. Import files oldest first. In a **per-transaction** account the position is rebuilt from the ledger by date, so the order does not matter at all: each trade is one ledger entry keyed `t212:<ID>`, an overlapping export adds only the new trades, and the same file again is refused.
 
 ## Ticker mapping
 
