@@ -21,3 +21,45 @@
   justify-content: flex-end;
   gap: 0.25rem;
 }
+
+.transaction-filter {
+  display: inline-flex;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.2rem;
+  gap: 0.15rem;
+}
+
+.transaction-filter button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  padding: 0.25rem 0.9rem;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.transaction-filter button:hover {
+  color: var(--text);
+}
+
+.transaction-filter button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.transaction-realised {
+  display: block;
+}
+
+.transaction-realised.gain {
+  color: var(--gain, #2e9e6b);
+}
+
+.transaction-realised.loss {
+  color: var(--loss, #d1495b);
+}

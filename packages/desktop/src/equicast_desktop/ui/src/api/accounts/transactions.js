@@ -10,15 +10,24 @@ const base = (userId, accountId, ticker) =>
   `/users/${userId}/accounts/${accountId}/holdings/${encodeURIComponent(ticker)}/transactions`;
 
 /**
- * One page of a holding's trades, newest first, pies included.
+ * One page of a holding's trades, newest first unless sorted, pies included.
  *
  * @param {number} userId
  * @param {number} accountId
  * @param {string} ticker
- * @param {{ page?: number, size?: number }} [paging]
+ * @param {{ page?: number, size?: number, side?: string, sort?: string, ascending?: boolean }} [query]
  */
-export const listTransactions = (userId, accountId, ticker, { page = 1, size = 5 } = {}) =>
-  request(`${base(userId, accountId, ticker)}?page=${page}&size=${size}`);
+export const listTransactions = (
+  userId,
+  accountId,
+  ticker,
+  { page = 1, size = 5, side = '', sort = 'date', ascending = false } = {},
+) => {
+  const query = new URLSearchParams({ page: String(page), size: String(size), sort });
+  if (side) query.set('side', side);
+  if (ascending) query.set('ascending', 'true');
+  return request(`${base(userId, accountId, ticker)}?${query}`);
+};
 
 /**
  * @typedef {{ trade_date: string, side: string, quantity: number, price: number,

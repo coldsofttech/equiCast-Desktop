@@ -10,6 +10,7 @@ All notable changes to `equicast-api` are documented here. The format follows [K
 
 ### Added
 
+- Listing a holding's transactions accepts `side`, `sort` and `ascending`, and each trade reports the shares held after it and a sell's realised profit or loss.
 - An instrument close endpoint returns the close on a given day, with the exchange rate to another currency.
 - List, add, change and delete a holding's transactions, a page at a time, with pie trades included.
 - A holding in an account can be deleted with its trades, and a pie's holdings now include their price and cost in the market's currency.

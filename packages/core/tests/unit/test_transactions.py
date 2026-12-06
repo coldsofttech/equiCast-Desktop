@@ -92,3 +92,15 @@ def test_pages(world: World) -> None:
 def test_an_unknown_trade_is_not_found(world: World) -> None:
     with pytest.raises(NotFoundError):
         world.trades.delete(world.user, world.account, "AAPL", 999)
+
+
+def test_balance_and_realised_profit_follow_the_trades(world: World) -> None:
+    world.trades.add(world.user, world.account, "AAPL", "2024-01-02", "BUY", 10, 120)
+    world.trades.add(world.user, world.account, "AAPL", "2024-01-03", "SELL", 5, 130)
+    sells = world.trades.for_holding(world.user, world.account, "AAPL", side="SELL").items
+    assert [(t.balance, t.realised) for t in sells] == [(15, 100.0)]
+    by_balance = world.trades.for_holding(
+        world.user, world.account, "AAPL", sort="balance", ascending=True
+    )
+    assert [t.balance for t in by_balance.items] == [10, 15, 20]
+    assert by_balance.items[0].realised is None

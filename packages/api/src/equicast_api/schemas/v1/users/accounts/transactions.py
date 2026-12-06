@@ -42,6 +42,13 @@ class TransactionResponse(BaseModel):
     pie_id: int = 0
     pie_name: str = ""
     opening: bool = False
+    balance: float = Field(
+        default=0.0, description="Shares held in the account or pie after this trade."
+    )
+    realised: float | None = Field(
+        default=None,
+        description="A sell's profit or loss against the average cost, in your currency.",
+    )
     edited_at: str | None = None
     original: TransactionOriginalResponse | None = Field(
         default=None, description="What the trade was before it was first edited."

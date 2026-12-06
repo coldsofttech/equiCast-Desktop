@@ -35,6 +35,8 @@ def _transaction(row: TradeRow) -> Transaction:
         row.edited_at,
         TransactionOriginal(*row.original) if row.original else None,
         row.opening,
+        row.balance,
+        row.realised,
     )
 
 
@@ -49,9 +51,20 @@ class TransactionStore:
         self._trades = TransactionRepository(database)
 
     def for_holding(
-        self, user_id: int, account_id: int, ticker: str, page: int = 1, size: int = 5
+        self,
+        user_id: int,
+        account_id: int,
+        ticker: str,
+        page: int = 1,
+        size: int = 5,
+        side: str | None = None,
+        sort: str = "date",
+        ascending: bool = False,
     ) -> TransactionPage:
-        """Return one page of the holding's transactions, newest first, pies included.
+        """Return one page of the holding's transactions, newest first by default, pies included.
+
+        ``side`` keeps only ``BUY`` or ``SELL`` trades; ``sort`` is one of ``date``, ``side``,
+        ``quantity``, ``price``, ``fx_rate``, ``cost_price``, ``total_value`` or ``balance``.
 
         Raises:
             UnknownAccountError: If the user has no account with this id.
@@ -60,7 +73,9 @@ class TransactionStore:
 
         self._require_account(user_id, account_id)
         size = max(1, min(size, 100))
-        total, rows = self._trades.page(account_id, ticker, size, (max(page, 1) - 1) * size)
+        total, rows = self._trades.page(
+            account_id, ticker, size, (max(page, 1) - 1) * size, side, sort, ascending
+        )
         return TransactionPage(total, [_transaction(row) for row in rows])
 
     def add(

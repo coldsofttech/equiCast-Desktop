@@ -2,7 +2,7 @@
 ``/api/v1/users/{user_id}/accounts/{account_id}/holdings/{ticker}/transactions``."""
 
 from functools import lru_cache
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from equicast import TransactionStore
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -29,6 +29,10 @@ ERRORS: dict[int | str, dict[str, Any]] = {
     status.HTTP_422_UNPROCESSABLE_CONTENT: {"description": "Invalid transaction details."},
 }
 
+SortKey = Literal[
+    "date", "side", "quantity", "price", "fx_rate", "cost_price", "total_value", "balance"
+]
+
 
 @lru_cache
 def get_transaction_store() -> TransactionStore:
@@ -54,6 +58,8 @@ def _response(item: "Transaction") -> TransactionResponse:
         pie_id=item.pie_id,
         pie_name=item.pie_name,
         opening=item.opening,
+        balance=item.balance,
+        realised=item.realised,
         edited_at=item.edited_at,
         original=TransactionOriginalResponse(**vars(item.original)) if item.original else None,
     )
@@ -78,12 +84,17 @@ def list_transactions(
     transactions: Transactions,
     page: Annotated[int, Query(ge=1)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 5,
+    side: Annotated[Literal["BUY", "SELL"] | None, Query(description="Only this side.")] = None,
+    sort: Annotated[SortKey, Query(description="The column to order by.")] = "date",
+    ascending: Annotated[bool, Query(description="Oldest or smallest first.")] = False,
 ) -> TransactionPageResponse:
-    """List the holding's trades, newest first, in the account and its pies."""
+    """List the holding's trades, newest first by default, in the account and its pies."""
     from equicast import NotFoundError
 
     try:
-        found = transactions.for_holding(user_id, account_id, ticker, page, size)
+        found = transactions.for_holding(
+            user_id, account_id, ticker, page, size, side, sort, ascending
+        )
     except NotFoundError as exc:
         raise _fail(exc) from exc
     return TransactionPageResponse(total=found.total, items=[_response(i) for i in found.items])

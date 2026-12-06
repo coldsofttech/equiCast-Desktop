@@ -17,6 +17,8 @@ const trade = (id, extra = {}) => ({
   pie_id: 0,
   pie_name: '',
   opening: false,
+  balance: 2,
+  realised: null,
   edited_at: null,
   original: null,
   ...extra,
@@ -53,10 +55,30 @@ describe('Transactions', () => {
     mockApi([trade(1), trade(2, { side: 'SELL' })]);
     const { container } = renderSection();
     expect(await screen.findByRole('table', { name: 'Transactions' })).toBeInTheDocument();
-    expect(screen.getByText('Buy')).toBeInTheDocument();
-    expect(screen.getByText('Sell')).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: 'Transactions' });
+    expect(within(table).getByText('Buy')).toBeInTheDocument();
+    expect(within(table).getByText('Sell')).toBeInTheDocument();
     expect(screen.getAllByText('0.8')).toHaveLength(2);
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('shows the balance and the profit a sell realised', async () => {
+    mockApi([trade(1, { side: 'SELL', balance: 8, realised: 20 })]);
+    renderSection();
+    expect(await screen.findByText('8')).toBeInTheDocument();
+    expect(screen.getByTitle(/realised by this sell/)).toHaveTextContent('+');
+  });
+
+  it('asks for one side and for a column order', async () => {
+    const fetchMock = mockApi([trade(1)]);
+    renderSection();
+    await screen.findByRole('table', { name: 'Transactions' });
+    await userEvent.click(screen.getByRole('button', { name: 'Sell' }));
+    await waitFor(() => expect(fetchMock.mock.calls.at(-1)[0]).toContain('side=SELL'));
+    await userEvent.click(screen.getByRole('button', { name: /^Shares/ }));
+    await waitFor(() => expect(fetchMock.mock.calls.at(-1)[0]).toContain('sort=quantity'));
+    await userEvent.click(screen.getByRole('button', { name: /^Shares/ }));
+    await waitFor(() => expect(fetchMock.mock.calls.at(-1)[0]).toContain('ascending=true'));
   });
 
   it('says so when there are no trades', async () => {

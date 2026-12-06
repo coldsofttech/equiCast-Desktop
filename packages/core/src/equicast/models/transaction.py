@@ -20,7 +20,8 @@ class Transaction:
 
     ``price`` is in the instrument's ``currency``; ``cost_price`` is in the default currency, with
     a buy's fees. ``opening`` marks a position's opening balance, shown as a buy. ``pie_id`` is
-    ``0`` for the account itself.
+    ``0`` for the account itself. ``balance`` is the shares held in that position after the trade;
+    ``realised`` is a sell's profit or loss against the average cost, in the default currency.
     """
 
     id: int
@@ -37,11 +38,13 @@ class Transaction:
     edited_at: str | None = None
     original: TransactionOriginal | None = None
     opening: bool = False
+    balance: float = 0.0
+    realised: float | None = None
 
 
 @dataclass(frozen=True)
 class TransactionPage:
-    """One page of a holding's transactions, newest first."""
+    """One page of a holding's transactions, in the order asked for."""
 
     total: int
     items: list[Transaction]

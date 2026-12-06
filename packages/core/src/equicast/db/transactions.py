@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, NamedTuple
 
 from equicast.db.transaction_ledger import TransactionLedger
+from equicast.db.transaction_view import annotate, arrange
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -43,6 +44,8 @@ class TradeRow(NamedTuple):
     edited_at: str | None
     original: TradeOriginal | None
     opening: bool
+    balance: float = 0.0
+    realised: float | None = None
 
 
 class Change(NamedTuple):
@@ -72,9 +75,16 @@ class TransactionRepository(TransactionLedger):
         self._database = database
 
     def page(
-        self, account_id: int, ticker: str, limit: int, offset: int
+        self,
+        account_id: int,
+        ticker: str,
+        limit: int,
+        offset: int,
+        side: str | None = None,
+        sort: str = "date",
+        ascending: bool = False,
     ) -> tuple[int, list[TradeRow]]:
-        """Return the trade count and one page of them, newest first, pies included."""
+        """Return the trade count and one page of them, pies included, newest first by default."""
         from sqlalchemy import select
 
         from equicast.db.models import TransactionEditTable, TransactionTable
@@ -119,7 +129,7 @@ class TransactionRepository(TransactionLedger):
                 for t in live
             ]
             rows += self._openings(session, account_id, ticker, names, {t.pie_id for t in live})
-        rows.sort(key=lambda r: (r.trade_date, r.id), reverse=True)
+        rows = arrange(annotate(rows), side, sort, ascending)
         return len(rows), rows[offset : offset + limit]
 
     def add(self, account_id: int, ticker: str, pie_id: int, change: Change, now: str) -> int:

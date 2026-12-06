@@ -6,6 +6,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- The Transactions section can be filtered to buys or sells and sorted by any column, and shows the shares held after each trade and the profit or loss a sell realised.
 - Picking a date on a transaction fills in that day's closing price and exchange rate, which you can still change.
 - The holding page has a Transactions section below About listing your trades with their type, shares, prices, exchange rate and value, with add, edit and delete.
 - The holding page has an Owned Shares section listing where you hold the stock, in accounts and pies, with shares, average price, invested, value and profit or loss, and a way to remove it from an account; it shows the chosen account, with See all accounts to list every one.

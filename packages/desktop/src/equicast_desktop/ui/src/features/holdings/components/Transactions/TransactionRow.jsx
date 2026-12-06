@@ -60,10 +60,21 @@ export function TransactionRow({ trade, userCurrency, showPie, hidden, onEdit, o
       </td>
       {showPie && <td>{trade.pie_id ? <span className="chip">{trade.pie_name}</span> : '—'}</td>}
       <td className="num">{mask(String(trade.quantity))}</td>
+      <td className="num">{mask(String(trade.balance))}</td>
       <td className="num">{mask(formatPrice(trade.price, trade.currency || userCurrency))}</td>
       <td className="num">{rated ? trade.fx_rate : '—'}</td>
       <td className="num">{mask(formatPrice(trade.cost_price, userCurrency))}</td>
-      <td className="num">{mask(formatPrice(trade.total_value, userCurrency))}</td>
+      <td className="num">
+        {mask(formatPrice(trade.total_value, userCurrency))}
+        {typeof trade.realised === 'number' && (
+          <small
+            className={`transaction-realised ${trade.realised < 0 ? 'loss' : 'gain'}`}
+            title="Profit or loss realised by this sell, against the average cost"
+          >
+            {mask(`${trade.realised < 0 ? '' : '+'}${formatPrice(trade.realised, userCurrency)}`)}
+          </small>
+        )}
+      </td>
       <td className="num transaction-actions">
         <button type="button" className="owned-shares-delete" aria-label={`Edit ${label}`} title="Edit" onClick={onEdit}>
           <BsPencil aria-hidden="true" />

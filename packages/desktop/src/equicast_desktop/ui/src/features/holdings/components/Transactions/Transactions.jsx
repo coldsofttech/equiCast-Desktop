@@ -3,19 +3,11 @@ import '../../../screener/components/ScreenerResults/ScreenerResults.css';
 import { useState } from 'react';
 import { addTransaction, changeTransaction, deleteTransaction } from '../../../../api/accounts/index.js';
 import { Spotlight } from '../../../../shared/components/Spotlight/Spotlight.jsx';
+import { TransactionFilter } from './TransactionFilter.jsx';
 import { TransactionForm } from './TransactionForm.jsx';
+import { TransactionHead } from './TransactionHead.jsx';
 import { TransactionRow } from './TransactionRow.jsx';
 import { PAGE_SIZE, useTransactions } from './useTransactions.js';
-
-const COLUMNS = [
-  'Date',
-  'Type',
-  'Shares',
-  'Avg price (market)',
-  'FX rate',
-  'Avg price',
-  'Total value',
-];
 
 /**
  * The trades of a holding in the chosen account, five at a time, with add, edit and delete.
@@ -37,11 +29,12 @@ export function Transactions({
   balancesHidden = false,
   onChanged,
 }) {
-  const { items, total, error, loading, page, setPage, reload } = useTransactions(
-    userId,
-    accountId,
-    symbol,
-  );
+  const { items, total, error, loading, page, setPage, side, filterSide, sort, sortBy, reload } =
+    useTransactions(
+      userId,
+      accountId,
+      symbol,
+    );
   const [editing, setEditing] = useState(
     /** @type {import('./useTransactions.js').Transaction | 'new' | null} */ (null),
   );
@@ -95,32 +88,20 @@ export function Transactions({
           Add transaction
         </button>
       </div>
+      <TransactionFilter side={side} onChange={filterSide} />
       {error && (
         <p className="login-error" role="alert">
           {error}
         </p>
       )}
       {!error && loading && items.length === 0 && <p className="muted">Loading…</p>}
-      {!error && !loading && total === 0 && <p className="muted">No transactions recorded.</p>}
+      {!error && !loading && total === 0 && (
+        <p className="muted">{side ? 'No transactions of this type.' : 'No transactions recorded.'}</p>
+      )}
       {items.length > 0 && (
         <div className="owned-shares-scroll">
           <table className="owned-shares-table" aria-label="Transactions">
-            <thead>
-              <tr>
-                {COLUMNS.slice(0, 2).map((title) => (
-                  <th key={title}>{title}</th>
-                ))}
-                {showPie && <th>Pie</th>}
-                {COLUMNS.slice(2).map((title) => (
-                  <th key={title} className="num">
-                    {title}
-                  </th>
-                ))}
-                <th>
-                  <span className="visually-hidden">Actions</span>
-                </th>
-              </tr>
-            </thead>
+            <TransactionHead showPie={showPie} sort={sort} onSort={sortBy} />
             <tbody>
               {items.map((trade) => (
                 <TransactionRow
