@@ -8,6 +8,7 @@ from equicast_api.routers.v1.users.accounts import (
     accounts,
     holdings,
     imports,
+    pie_allocation,
     pie_history,
     pies,
     transactions,
@@ -26,6 +27,7 @@ router.include_router(isin.router)
 router.include_router(ticker_mappings.router)
 router.include_router(pies.router)
 router.include_router(pie_history.router)
+router.include_router(pie_allocation.router)
 router.include_router(market.router, prefix="/users/{user_id}")
 router.include_router(market.public_router)
 router.include_router(whoami.router)

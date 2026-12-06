@@ -56,6 +56,7 @@ if TYPE_CHECKING:
         TransactionPage,
         User,
     )
+    from equicast.allocation import SectorWeight, Weight, by_sector
     from equicast.pies import PieHistory, PieStore
     from equicast.settings import AppSettingsStore, SettingsStore
     from equicast.ticker_mapping import TickerMapper
@@ -96,6 +97,9 @@ __all__ = [
     "PieNotEmptyError",
     "PieHistory",
     "PieStore",
+    "SectorWeight",
+    "Weight",
+    "by_sector",
     "RecoveryNotSetError",
     "ResolvedIsin",
     "SettingsStore",
@@ -167,6 +171,7 @@ _EXPORTS = {
         "TransactionPage",
         "User",
     ),
+    "equicast.allocation": ("SectorWeight", "Weight", "by_sector"),
     "equicast.pies": ("PieHistory", "PieStore"),
     "equicast.settings": ("AppSettingsStore", "SettingsStore"),
     "equicast.ticker_mapping": ("TickerMapper",),

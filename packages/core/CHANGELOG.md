@@ -6,6 +6,7 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- A total value can be spread across sectors and their industries, with unknown ones grouped as Other.
 - A pie's value and invested amount over time can be rebuilt from its trades and the market's prices.
 - A holding's trades can be filtered by buy or sell and sorted, and each shows the shares held after it and, for a sell, the profit or loss it realised.
 - A holding's trades can be listed, added, edited and deleted; the holding's shares and average price follow, and what a trade was before an edit or delete is kept.

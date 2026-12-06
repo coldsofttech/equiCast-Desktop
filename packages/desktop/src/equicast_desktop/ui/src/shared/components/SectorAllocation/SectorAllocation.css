@@ -1,0 +1,77 @@
+.sector-allocation {
+  gap: 1rem;
+}
+
+.sector-allocation__title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.sector-allocation__rows {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.sector-allocation__row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 14rem) minmax(0, 1fr) 3.5rem;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.25rem 0.5rem;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+}
+
+button.sector-allocation__row {
+  cursor: pointer;
+}
+
+button.sector-allocation__row:hover,
+.sector-allocation__row--selected {
+  background: var(--chip-bg);
+}
+
+.sector-allocation__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sector-allocation__track {
+  height: 0.75rem;
+  overflow: hidden;
+  background: var(--border);
+  border-radius: 999px;
+}
+
+.sector-allocation__bar {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.sector-allocation__bar--light {
+  opacity: 0.55;
+}
+
+.sector-allocation__percent {
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+  text-align: right;
+}
+
+.sector-allocation__hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.sector-allocation__industries {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}

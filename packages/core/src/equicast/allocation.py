@@ -1,0 +1,55 @@
+"""Spread a total value across sectors and industries."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+#: The sector and industry of a holding the market has no sector for.
+OTHER = "Other"
+
+
+@dataclass(frozen=True)
+class Weight:
+    """A share of the total, as a percentage."""
+
+    name: str
+    value: float
+    percent: float
+
+
+@dataclass(frozen=True)
+class SectorWeight(Weight):
+    """A sector's share of the total, with the industries inside it."""
+
+    industries: list[Weight] = field(default_factory=list)
+
+
+def _weights(totals: dict[str, float], whole: float) -> list[Weight]:
+    ranked = sorted(totals.items(), key=lambda item: (-item[1], item[0]))
+    return [Weight(name, value, value / whole * 100) for name, value in ranked]
+
+
+def by_sector(
+    values: dict[str, float], classes: dict[str, tuple[str, str]]
+) -> list[SectorWeight]:
+    """Return each sector's share of the total value, largest first, with its industries.
+
+    ``values`` is what each symbol is worth; ``classes`` maps a symbol to its ``(sector,
+    industry)``. A symbol with no sector counts under ``Other``, and one with no industry under
+    ``Other`` within its sector. A symbol worth nothing is left out.
+    """
+    sectors: dict[str, dict[str, float]] = {}
+    for symbol, value in values.items():
+        if value <= 0:
+            continue
+        sector, industry = classes.get(symbol, ("", ""))
+        inner = sectors.setdefault(sector or OTHER, {})
+        inner[industry or OTHER] = inner.get(industry or OTHER, 0.0) + value
+    whole = sum(sum(inner.values()) for inner in sectors.values())
+    if whole <= 0:
+        return []
+    ranked = _weights({name: sum(inner.values()) for name, inner in sectors.items()}, whole)
+    return [
+        SectorWeight(w.name, w.value, w.percent, _weights(sectors[w.name], w.value))
+        for w in ranked
+    ]
