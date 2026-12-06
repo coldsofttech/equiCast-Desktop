@@ -15,7 +15,7 @@ from equicast_api.schemas.v1 import AccountCreate, AccountDetailResponse, Accoun
 from equicast_api.schemas.v1.users.accounts.accounts import AccountPieResponse, PiePositionResponse
 
 if TYPE_CHECKING:
-    from equicast import Account, HoldingStore, Valuer
+    from equicast import Account, HoldingStore, PieStore, Valuer
 
 router = APIRouter(prefix="/users/{user_id}/accounts", tags=["accounts"])
 
@@ -49,14 +49,23 @@ def _response(
     user_id: int | None = None,
     holdings: HoldingStore | None = None,
     valuer: Valuer | None = None,
+    pies: PieStore | None = None,
 ) -> AccountResponse:
-    """Describe the account, with its holdings' worth when the means to value them are given."""
+    """Describe the account, with its holdings' (and pies') worth when the means to value them are given."""
     from equicast import total_of
 
     held = holdings.for_account(user_id, account.id) if holdings and valuer and user_id else []
+    pie_list = pies.for_account(user_id, account.id) if pies and valuer and user_id else []
+    pie_items = [item for pie in pie_list for item in pies.holdings(user_id, account.id, pie.id)]
     if valuer:
-        valuer.warm(holding.ticker for holding in held)
-    total = total_of(valuer.value(holding) for holding in held) if valuer else None
+        valuer.warm([h.ticker for h in held] + [item.symbol for item in pie_items])
+    values = (
+        [valuer.value(holding) for holding in held]
+        + [valuer.position(i.symbol, i.quantity, i.average_price) for i in pie_items]
+        if valuer
+        else []
+    )
+    total = total_of(values) if valuer else None
     return AccountResponse(
         id=account.id,
         name=account.name,
@@ -70,8 +79,9 @@ def _response(
                 "cost": total.cost,
                 "profit": total.profit,
                 "profit_pct": total.profit_pct,
-                "holdings_count": len(held),
-                "unpriced_count": sum(valuer.price(h.ticker) is None for h in held),
+                "holdings_count": len(held) + len(pie_items),
+                "pies_count": len(pie_list),
+                "unpriced_count": sum(v.price is None for v in values),
             }
             if total
             else {}
@@ -81,11 +91,12 @@ def _response(
 
 @router.get("", summary="List accounts")
 def list_accounts(
-    user_id: UserId, accounts: Accounts, holdings: Holdings, valuer: Valued
+    user_id: UserId, accounts: Accounts, holdings: Holdings, pies: Pies, valuer: Valued
 ) -> list[AccountResponse]:
-    """Return the user's accounts, oldest first, with what their direct holdings are worth."""
+    """Return the user's accounts, oldest first, with what their holdings and pies are worth."""
     return [
-        _response(account, user_id, holdings, valuer) for account in accounts.for_user(user_id)
+        _response(account, user_id, holdings, valuer, pies)
+        for account in accounts.for_user(user_id)
     ]
 
 
@@ -181,7 +192,8 @@ def get_account(
             "cost": total.cost,
             "profit": total.profit,
             "profit_pct": total.profit_pct,
-            "holdings_count": len(held),
+            "holdings_count": len(held) + sum(len(p.holdings) for p in pie_responses),
+            "pies_count": len(pie_responses),
             "unpriced_count": sum(v.price is None for v in values),
         },
         holdings=[_holding_response(holding, valuer) for holding in held],

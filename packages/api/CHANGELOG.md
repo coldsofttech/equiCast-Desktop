@@ -6,6 +6,7 @@ All notable changes to `equicast-api` are documented here. The format follows [K
 
 ### Added
 
+- Listing accounts now values pies too and includes each account's pie count.
 - Holdings and accounts now include their latest price, value, profit or loss and profit %, in the user's currency.
 - An Average Price import preview converts prices to the user's currency at the current exchange rate and returns each position's currency, rate and original price.
 - Import preview, remap and commit take `destinations` (symbol to pie id) and the preview lists the account's `pies`.

@@ -5,10 +5,12 @@ import config from '../../../../config/config.json';
 import { listAccounts } from '../../../../api/accounts/index.js';
 import { Icon } from '../../../../icons/Icon.jsx';
 import { EmptyState } from '../../../../shared/components/EmptyState/EmptyState.jsx';
+import { profitClass } from '../../../../utils/profit.js';
 import { greeting } from '../../../../utils/time.js';
 
 /**
- * @typedef {{ id: number, name: string, icon: string, account_type: string }} Account
+ * @typedef {{ id: number, name: string, icon: string, account_type: string, value: number,
+ *   profit: number, profit_pct: number, holdings_count: number, pies_count: number }} Account
  * @typedef {{ id: number, currency?: string, first_name?: string, last_name?: string, username?: string }} User
  */
 
@@ -45,7 +47,11 @@ export function Dashboard({ user, balancesHidden = false }) {
     };
   }, [user.id]);
 
-  const netWorth = balancesHidden ? mask : '0.00';
+  const netWorth = balancesHidden
+    ? mask
+    : new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
+        accounts.reduce((sum, account) => sum + account.value, 0),
+      );
   return (
     <>
       <section className="hero" aria-labelledby="dashboard-title">
@@ -96,11 +102,20 @@ export function Dashboard({ user, balancesHidden = false }) {
                     </Link>
                     <span className="chip">{account.account_type}</span>
                   </div>
-                  <p className="account-tile-value">{balancesHidden ? mask : money(0)}</p>
-                  <p className="account-tile-change muted">
-                    {balancesHidden ? shortMask : `+${money(0)} (+0.0%)`}
+                  <p className="account-tile-value">
+                    {balancesHidden ? mask : money(account.value)}
                   </p>
-                  <p className="account-tile-counts muted">0 pies · 0 holdings</p>
+                  <p className={profitClass(account.profit, 'account-tile-change muted')}>
+                    {balancesHidden
+                      ? shortMask
+                      : `${account.profit < 0 ? '-' : '+'}${money(Math.abs(account.profit))} (${
+                          account.profit < 0 ? '-' : '+'
+                        }${Math.abs(account.profit_pct).toFixed(1)}%)`}
+                  </p>
+                  <p className="account-tile-counts muted">
+                    {account.pies_count} {account.pies_count === 1 ? 'pie' : 'pies'} ·{' '}
+                    {account.holdings_count} {account.holdings_count === 1 ? 'holding' : 'holdings'}
+                  </p>
                 </li>
               ))}
             </ul>

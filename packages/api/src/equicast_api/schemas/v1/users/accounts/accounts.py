@@ -27,14 +27,17 @@ class AccountResponse(BaseModel):
     account_type: str
     vendor: str = ""
     icon: str | None = None
-    value: float = Field(default=0, description="Worth of the direct holdings in your currency.")
-    cost: float = Field(default=0, description="What the direct holdings cost, in your currency.")
+    value: float = Field(default=0, description="Worth of the holdings and pies in your currency.")
+    cost: float = Field(default=0, description="What the holdings and pies cost, in your currency.")
     profit: float = Field(default=0, description="Value minus cost, in your currency.")
     profit_pct: float = Field(default=0, description="Profit as a percentage of cost.")
     unpriced_count: int = Field(
         default=0, description="How many holdings have no latest price yet, so count at cost."
     )
-    holdings_count: int = Field(default=0, description="How many holdings the account holds directly.")
+    holdings_count: int = Field(
+        default=0, description="How many holdings the account holds, in its pies too."
+    )
+    pies_count: int = Field(default=0, description="How many pies the account has.")
 
 
 class PiePositionResponse(BaseModel):
