@@ -60,6 +60,6 @@ describe('Dock shortcuts', () => {
 
     const button = screen.getByRole('button', { name: 'Screener' });
     expect(button).toHaveAttribute('title', 'Screener (Ctrl+Shift+K)');
-    expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+K Meta+Shift+K');
+    expect(button).toHaveAttribute('aria-keyshortcuts', 'Control+Shift+K');
   });
 });

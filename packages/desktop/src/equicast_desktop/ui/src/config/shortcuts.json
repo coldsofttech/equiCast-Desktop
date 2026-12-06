@@ -1,0 +1,44 @@
+[
+  {
+    "id": "search",
+    "keys": ["Ctrl", "K"],
+    "action": "Search tickers",
+    "detail": "Opens the search from any page. Press it again to close."
+  },
+  {
+    "id": "screener",
+    "keys": ["Ctrl", "Shift", "K"],
+    "action": "Screener",
+    "detail": "Opens the Screener. When you are already there, it moves to the ticker box."
+  },
+  {
+    "id": "accounts",
+    "keys": ["Ctrl", "Shift", "A"],
+    "action": "All accounts",
+    "detail": "Opens the page listing all your accounts."
+  },
+  {
+    "id": "dashboard",
+    "keys": ["Ctrl", "Shift", "H"],
+    "action": "Dashboard",
+    "detail": "Opens the Dashboard, your home page."
+  },
+  {
+    "id": "help",
+    "keys": ["F1"],
+    "action": "Help",
+    "detail": "Opens this page."
+  },
+  {
+    "id": "close",
+    "keys": ["Esc"],
+    "action": "Close a dialog",
+    "detail": "Closes the search or any dialog, such as Create account."
+  },
+  {
+    "id": "results",
+    "keys": ["↑", "↓"],
+    "action": "Move through search results",
+    "detail": "Moves between the search box and its results. Press Enter on a result to open it."
+  }
+]

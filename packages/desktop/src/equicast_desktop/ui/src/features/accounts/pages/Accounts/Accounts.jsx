@@ -4,15 +4,15 @@ import { Link, useLocation } from 'react-router-dom';
 import { createAccount, listAccounts } from '../../../../api/accounts/index.js';
 import { AccountForm } from '../../components/AccountForm/AccountForm.jsx';
 import { Icon } from '../../../../icons/Icon.jsx';
-import { Drawer } from '../../../../shared/components/Drawer/Drawer.jsx';
 import { EmptyState } from '../../../../shared/components/EmptyState/EmptyState.jsx';
+import { Spotlight } from '../../../../shared/components/Spotlight/Spotlight.jsx';
 
 /**
  * @typedef {{ id: number, name: string, description: string, icon: string, account_type: string, vendor: string }} Account
  */
 
 /**
- * The user's investment accounts. New ones are added from a side drawer.
+ * The user's investment accounts. New ones are added from a spotlight dialog.
  *
  * @param {object} props
  * @param {{ id: number, currency?: string }} props.user
@@ -120,16 +120,19 @@ export function Accounts({ user, balancesHidden = false }) {
         )}
       </div>
 
-      <Drawer open={drawerOpen} title="Create account" onClose={closeDrawer}>
-        <AccountForm
-          submitLabel="Create account"
-          onSubmit={async (details) => {
-            const created = await createAccount(user.id, details);
-            setAccounts((items) => [...items, created]);
-            closeDrawer();
-          }}
-        />
-      </Drawer>
+      <Spotlight open={drawerOpen} label="Create account" onClose={closeDrawer}>
+        <div className="spotlight-confirm">
+          <h2>Create account</h2>
+          <AccountForm
+            submitLabel="Create account"
+            onSubmit={async (details) => {
+              const created = await createAccount(user.id, details);
+              setAccounts((items) => [...items, created]);
+              closeDrawer();
+            }}
+          />
+        </div>
+      </Spotlight>
     </section>
   );
 }

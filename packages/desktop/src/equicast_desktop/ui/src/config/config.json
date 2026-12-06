@@ -260,7 +260,6 @@
   },
   "dock": {
     "logoSize": 36,
-    "shortcutKey": "k",
     "routes": {
       "dashboard": "/dashboard",
       "screener": "/screener",
@@ -269,7 +268,8 @@
       "accounts": "/accounts",
       "profile": "/profile",
       "import": "/import",
-      "settings": "/settings"
+      "settings": "/settings",
+      "help": "/help"
     }
   },
   "glyphs": {

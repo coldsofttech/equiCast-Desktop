@@ -29,6 +29,7 @@
   flex-direction: column;
   gap: 1.25rem;
   padding: 1.5rem;
+  overflow-y: auto;
 }
 
 .spotlight-confirm h2 {

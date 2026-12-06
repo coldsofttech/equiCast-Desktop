@@ -13,28 +13,39 @@ import {
 import { useDismiss } from '../../../hooks/useDismiss.js';
 import { useKeyDown } from '../../../hooks/useKeyDown.js';
 import config from '../../../config/config.json';
+import { shortcut } from '../../../utils/shortcuts.js';
 import legal from '../../../content/legal.json';
 import { HoldingSearch } from '../HoldingSearch/HoldingSearch.jsx';
 import { LogoMark } from '../Logo/Logo.jsx';
 import { Spotlight } from '../Spotlight/Spotlight.jsx';
 
-const { logoSize, shortcutKey, routes } = config.dock;
+const { logoSize, routes } = config.dock;
 const { defaultCurrency } = config.format;
-const shortcutLabel = shortcutKey.toUpperCase();
+const searchKeys = shortcut('search');
+const screenerKeys = shortcut('screener');
+const accountsKeys = shortcut('accounts');
+const dashboardKeys = shortcut('dashboard');
+const helpKeys = shortcut('help');
 
-/** @param {KeyboardEvent} event */
-const isSearchShortcut = (event) =>
-  (event.ctrlKey || event.metaKey) &&
-  !event.altKey &&
-  !event.shiftKey &&
-  event.key.toLowerCase() === shortcutKey;
+/** Ctrl+Shift+A opens all accounts, Ctrl+Shift+H the dashboard and F1 the help, from anywhere. */
+function NavShortcuts() {
+  const navigate = useNavigate();
 
-/** @param {KeyboardEvent} event */
-const isScreenerShortcut = (event) =>
-  (event.ctrlKey || event.metaKey) &&
-  event.shiftKey &&
-  !event.altKey &&
-  event.key.toLowerCase() === shortcutKey;
+  useKeyDown(accountsKeys.matches, (event) => {
+    event.preventDefault();
+    navigate(routes.accounts);
+  });
+  useKeyDown(dashboardKeys.matches, (event) => {
+    event.preventDefault();
+    navigate(routes.dashboard);
+  });
+  useKeyDown(helpKeys.matches, (event) => {
+    event.preventDefault();
+    navigate(routes.help);
+  });
+
+  return null;
+}
 
 /**
  * Arrow icon: returns to the page the holding, pie or import review was opened from. Only on one
@@ -69,7 +80,7 @@ function SearchTool() {
   const close = useCallback(() => setOpen(false), []);
   const navigate = useNavigate();
 
-  useKeyDown(isSearchShortcut, (event) => {
+  useKeyDown(searchKeys.matches, (event) => {
     event.preventDefault();
     setOpen((current) => !current);
   });
@@ -80,8 +91,8 @@ function SearchTool() {
         type="button"
         className="dock-button"
         aria-label="Search tickers"
-        aria-keyshortcuts={`Control+${shortcutLabel} Meta+${shortcutLabel}`}
-        title={`Search tickers (Ctrl+${shortcutLabel})`}
+        aria-keyshortcuts={searchKeys.aria}
+        title={`Search tickers (${searchKeys.label})`}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
@@ -101,12 +112,12 @@ function SearchTool() {
   );
 }
 
-/** Funnel icon: opens the screener page, or Ctrl+Shift+K (Cmd+Shift+K on macOS) anywhere. */
+/** Funnel icon: opens the screener page, or Ctrl+Shift+K anywhere. */
 function ScreenerTool() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
-  useKeyDown(isScreenerShortcut, (event) => {
+  useKeyDown(screenerKeys.matches, (event) => {
     event.preventDefault();
     // Already on the Screener: go to its ticker box instead.
     if (pathname === routes.screener) document.getElementById('screener-text')?.focus();
@@ -118,8 +129,8 @@ function ScreenerTool() {
       type="button"
       className="dock-button"
       aria-label="Screener"
-      aria-keyshortcuts={`Control+Shift+${shortcutLabel} Meta+Shift+${shortcutLabel}`}
-      title={`Screener (Ctrl+Shift+${shortcutLabel})`}
+      aria-keyshortcuts={screenerKeys.aria}
+      title={`Screener (${screenerKeys.label})`}
       onClick={() => navigate(routes.screener)}
     >
       <FunnelIcon />
@@ -221,6 +232,8 @@ function AccountTool({ user, onLogout }) {
             href={`#${routes.accounts}`}
             role="menuitem"
             className="account-item"
+            aria-keyshortcuts={accountsKeys.aria}
+            title={`All accounts (${accountsKeys.label})`}
             onClick={() => setOpen(false)}
           >
             Accounts
@@ -249,6 +262,16 @@ function AccountTool({ user, onLogout }) {
             onClick={() => setOpen(false)}
           >
             Settings
+          </a>
+          <a
+            href={`#${routes.help}`}
+            role="menuitem"
+            className="account-item"
+            aria-keyshortcuts={helpKeys.aria}
+            title={`Help (${helpKeys.label})`}
+            onClick={() => setOpen(false)}
+          >
+            Help
           </a>
           <button type="button" role="menuitem" className="account-item" onClick={onLogout}>
             Log out
@@ -282,7 +305,14 @@ export function Dock({
 }) {
   return (
     <nav className="dock" aria-label="equiCast">
-      <a className="dock-home" href={`#${routes.dashboard}`} aria-label="Dashboard">
+      <NavShortcuts />
+      <a
+        className="dock-home"
+        href={`#${routes.dashboard}`}
+        aria-label="Dashboard"
+        aria-keyshortcuts={dashboardKeys.aria}
+        title={`Dashboard (${dashboardKeys.label})`}
+      >
         <LogoMark size={logoSize} />
       </a>
       <span className="dock-divider" aria-hidden="true" />

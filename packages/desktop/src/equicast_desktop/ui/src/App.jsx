@@ -6,6 +6,7 @@ import { Dock } from './shared/components/Dock/Dock.jsx';
 import { AccountDetail } from './features/accounts/pages/AccountDetail/AccountDetail.jsx';
 import { PieDetail } from './features/accounts/pages/PieDetail/PieDetail.jsx';
 import { Accounts } from './features/accounts/pages/Accounts/Accounts.jsx';
+import { Help } from './features/help/pages/Help/Help.jsx';
 import { GlobalSettings } from './features/settings/pages/GlobalSettings/GlobalSettings.jsx';
 import { Dashboard } from './features/dashboard/pages/Dashboard/Dashboard.jsx';
 import { HoldingDetail } from './features/holdings/pages/HoldingDetail/HoldingDetail.jsx';
@@ -121,6 +122,7 @@ export function App() {
             <Route path="/import" element={<Import user={user} />} />
             <Route path="/import/review" element={<ImportReview user={user} />} />
             <Route path="/settings" element={<Settings user={user} onSaved={setUser} />} />
+            <Route path="/help" element={<Help />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         )}
