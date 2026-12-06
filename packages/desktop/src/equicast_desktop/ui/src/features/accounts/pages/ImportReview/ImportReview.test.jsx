@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ImportReview } from './ImportReview.jsx';
 
@@ -122,6 +122,23 @@ describe('ImportReview with a Trading 212 file', () => {
     expect(screen.queryByText('US$100.00')).not.toBeInTheDocument();
   });
 
+  it('sends an instrument into a pie and imports it there', async () => {
+    const withPies = { ...t212, pies: [{ id: 3, name: 'Core' }] };
+    accounts.remapImport.mockResolvedValue(withPies);
+    renderReview(withPies);
+    const user = userEvent.setup();
+
+    await user.selectOptions(await screen.findByLabelText('Destination for AAPL'), 'Core');
+    await waitFor(() =>
+      expect(accounts.remapImport).toHaveBeenCalledWith(1, 'abc', {}, { AAPL: 3 }),
+    );
+    await user.click(screen.getByRole('button', { name: /^import/i }));
+
+    await waitFor(() =>
+      expect(accounts.commitImport).toHaveBeenCalledWith(1, 'abc', null, {}, { AAPL: 3 }),
+    );
+  });
+
   it('shows the instruments, the rows that are not trades and the corporate actions', async () => {
     const { container } = renderReview(t212);
     const user = userEvent.setup();
@@ -157,11 +174,11 @@ describe('ImportReview with a Trading 212 file', () => {
     await user.type(screen.getByRole('textbox', { name: 'Symbol for VUSA' }), '{Enter}');
     await user.click(await screen.findByRole('button', { name: /VUSA\.AS/ }));
     const button = await screen.findByRole('button', { name: 'Import 2 positions' });
-    expect(accounts.remapImport).toHaveBeenCalledWith(1, 'abc', { VUSA: 'VUSA.AS' });
+    expect(accounts.remapImport).toHaveBeenCalledWith(1, 'abc', { VUSA: 'VUSA.AS' }, {});
     expect(screen.getByRole('checkbox', { name: 'Import VUSA.AS' })).toBeChecked();
     await user.click(button);
 
-    expect(accounts.commitImport).toHaveBeenCalledWith(1, 'abc', null, { VUSA: 'VUSA.AS' });
+    expect(accounts.commitImport).toHaveBeenCalledWith(1, 'abc', null, { VUSA: 'VUSA.AS' }, {});
   });
 
   it('keeps the ticks when a symbol changes and sends only the ticked symbols', async () => {
@@ -191,7 +208,7 @@ describe('ImportReview with a Trading 212 file', () => {
     await user.click(screen.getByRole('button', { name: 'Import 1 position' }));
 
     expect(screen.queryByRole('checkbox', { name: 'Import AAPL' })).not.toBeInTheDocument();
-    expect(accounts.commitImport).toHaveBeenCalledWith(1, 'abc', ['AAPL.MX'], { AAPL: 'AAPL.MX' });
+    expect(accounts.commitImport).toHaveBeenCalledWith(1, 'abc', ['AAPL.MX'], { AAPL: 'AAPL.MX' }, {});
   });
 
   it('cannot import while a symbol change is still being worked out', async () => {

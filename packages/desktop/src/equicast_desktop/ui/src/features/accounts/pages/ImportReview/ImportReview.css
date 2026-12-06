@@ -55,6 +55,16 @@
   flex: none;
 }
 
+/* The pie picker reuses the Symbol field's look; the select needs room for the longest pie name. */
+.import-destination {
+  min-width: 10rem;
+}
+
+.import-destination select {
+  padding-right: 0.5rem;
+  cursor: pointer;
+}
+
 .import-accordion {
   margin-bottom: 1rem;
 }

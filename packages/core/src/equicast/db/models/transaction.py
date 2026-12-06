@@ -20,6 +20,9 @@ class TransactionTable(Base):
     user_id: Mapped[int]
     account_id: Mapped[int]
     batch_id: Mapped[int | None] = mapped_column(default=None)
+    #: The pie the trade belongs to; ``0`` is the account itself. A pie's ``dedup_key`` is prefixed
+    #: with ``pie<id>:`` so the same trade can be recorded in the account and in a pie.
+    pie_id: Mapped[int] = mapped_column(default=0, server_default="0")
     ticker: Mapped[str] = mapped_column(String(collation="NOCASE"))
     trade_date: Mapped[str]
     side: Mapped[str]

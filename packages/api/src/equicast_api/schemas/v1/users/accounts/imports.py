@@ -23,7 +23,19 @@ class ImportPreviewRequest(BaseModel):
     )
 
 
+Destinations = dict[Annotated[str, Field(max_length=20)], Annotated[int, Field(ge=0)]]
+
+
 class ImportCommit(BaseModel):
+    destinations: Destinations = Field(
+        default_factory=dict,
+        max_length=5000,
+        description=(
+            "The pie id each symbol goes into instead of the account. A symbol left out, or "
+            "given `0`, goes into the account. A symbol new to a pie starts at a 0% target."
+        ),
+        examples=[{"VUSA.L": 3}],
+    )
     tickers: list[Annotated[str, Field(max_length=20)]] | None = Field(
         default=None,
         max_length=5000,
@@ -46,6 +58,12 @@ class ImportCommit(BaseModel):
 
 
 class ImportRemap(BaseModel):
+    destinations: Destinations = Field(
+        default_factory=dict,
+        max_length=5000,
+        description="The pie id each symbol goes into, as for a commit.",
+        examples=[{"VUSA.L": 3}],
+    )
     mappings: dict[Annotated[str, Field(max_length=40)], Annotated[str, Field(max_length=20)]] = (
         Field(
             default_factory=dict,
@@ -65,7 +83,13 @@ class ImportPositionResponse(BaseModel):
     add_average_price: float = Field(description="Average price in the file.")
     quantity: float = Field(description="Shares held after the import.")
     average_price: float = Field(description="Average price after the import.")
-    existing: bool = Field(description="The account already holds this ticker.")
+    existing: bool = Field(description="The account (or the pie) already holds this ticker.")
+    pie_id: int = Field(default=0, description="The pie it goes into; `0` is the account.")
+
+
+class ImportPieResponse(BaseModel):
+    id: int
+    name: str = Field(max_length=100)
 
 
 class ImportInvalidRowResponse(BaseModel):
@@ -142,6 +166,9 @@ class ImportPreviewResponse(BaseModel):
             "Tickers of this file that were imported from it earlier; they are left out of the "
             "preview so the rest of the file can be imported."
         ),
+    )
+    pies: list[ImportPieResponse] = Field(
+        default_factory=list, description="The account's pies, which an instrument can go into."
     )
 
 

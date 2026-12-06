@@ -6,6 +6,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- The import review has a **Goes into** choice per instrument: the account or one of its pies.
 - The import review shows a position's average price in your default currency, not the instrument's.
 - The import review says which tickers of a file were imported from it earlier and are left out.
 - The import review refreshes its positions and trades after a symbol is corrected, keeps your ticks, and ticks a position that newly appears.

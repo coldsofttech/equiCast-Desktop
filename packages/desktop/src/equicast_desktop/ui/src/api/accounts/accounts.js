@@ -141,11 +141,12 @@ export const previewImport = (userId, accountId, file) =>
  * @param {number} userId
  * @param {string} importId
  * @param {Record<string, string>} mappings Every symbol chosen, by the ticker as the file gives it.
+ * @param {Record<string, number>} [destinations] The pie id of each symbol sent into a pie.
  */
-export const remapImport = (userId, importId, mappings) =>
+export const remapImport = (userId, importId, mappings, destinations = {}) =>
   request(`/users/${userId}/imports/${importId}/remap`, {
     method: 'POST',
-    body: JSON.stringify({ mappings }),
+    body: JSON.stringify({ mappings, destinations }),
   });
 
 /**
@@ -158,9 +159,11 @@ export const remapImport = (userId, importId, mappings) =>
  * @param {string} importId
  * @param {string[] | null} tickers
  * @param {Record<string, string>} [mappings]
+ * @param {Record<string, number>} [destinations] The pie id of each symbol sent into a pie
+ *   instead of the account.
  */
-export const commitImport = (userId, importId, tickers, mappings = {}) =>
+export const commitImport = (userId, importId, tickers, mappings = {}, destinations = {}) =>
   request(`/users/${userId}/imports/${importId}/commit`, {
     method: 'POST',
-    body: JSON.stringify({ tickers, mappings }),
+    body: JSON.stringify({ tickers, mappings, destinations }),
   });

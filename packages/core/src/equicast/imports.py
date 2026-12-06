@@ -12,7 +12,7 @@ from __future__ import annotations
 import io
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 from equicast_integrations import (
     PROVIDERS,
@@ -106,7 +106,8 @@ class LedgerEntry:
 class PlannedPosition:
     """What an import does to one ticker: the quantity and average price it ends with.
 
-    ``existing`` is true when the account already holds the ticker, so the import extends it.
+    ``existing`` is true when the account (or the pie) already holds the ticker, so the import
+    extends it. ``pie_id`` is the pie it goes into, or ``0`` for the account itself.
     """
 
     ticker: str
@@ -116,6 +117,7 @@ class PlannedPosition:
     average_price: float
     existing: bool
     currency: str = ""
+    pie_id: int = 0
 
 
 def cost_price(trade: TradeRow) -> float:
@@ -329,6 +331,7 @@ class ImportPreview:
     action, and ``corporate_actions`` are splits and the like on an instrument being imported.
     ``notes`` say what the file will do in this account that the user might not expect, and
     ``already_imported`` are the tickers of the file imported from it earlier, which are left out.
+    ``pies`` are the ``(id, name)`` of the account's pies, which an instrument can go into.
     """
 
     import_id: str
@@ -344,6 +347,7 @@ class ImportPreview:
     corporate_actions: list[CorporateAction] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     already_imported: list[str] = field(default_factory=list)
+    pies: list[tuple[int, str]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -390,6 +394,25 @@ def _with_symbols(
     return mapped
 
 
+_Row = TypeVar("_Row", AveragePriceRow, TradeRow)
+
+
+def _by_destination(rows: Iterable[_Row], destinations: Mapping[str, int]) -> dict[int, list[_Row]]:
+    """Group rows by the pie they go into (``0`` for the account), by their symbol."""
+    groups: dict[int, list[_Row]] = {}
+    for row in rows:
+        groups.setdefault(destinations.get(row.ticker.upper(), 0), []).append(row)
+    return groups
+
+
+def _positions(plans: Mapping[int, TradePlan]) -> list[PlannedPosition]:
+    return [
+        replace(position, pie_id=pie_id)
+        for pie_id, plan in plans.items()
+        for position in plan.positions
+    ]
+
+
 class ImportStore:
     """Preview a file, then write the positions the user chose into an account."""
 
@@ -399,6 +422,7 @@ class ImportStore:
             Database,
             HoldingRepository,
             ImportRepository,
+            PieRepository,
             UserRepository,
         )
         from equicast.ticker_mapping import TickerMapper
@@ -407,6 +431,7 @@ class ImportStore:
         self._accounts = AccountRepository(database)
         self._holdings = HoldingRepository(database)
         self._imports = ImportRepository(database)
+        self._pies = PieRepository(database)
         self._users = UserRepository(database)
         self._mapper = TickerMapper(path)
         self._pending: dict[str, _Pending] = {}
@@ -500,20 +525,45 @@ class ImportStore:
             now + PREVIEW_SECONDS,
         )
         self._pending[import_id] = pending
-        return self._preview_of(import_id, pending, instruments)
+        return self._preview_of(import_id, pending, instruments, {})
 
-    def remap(self, user_id: int, import_id: str, mappings: Mapping[str, str]) -> ImportPreview:
+    def remap(
+        self,
+        user_id: int,
+        import_id: str,
+        mappings: Mapping[str, str],
+        destinations: Mapping[str, int] | None = None,
+    ) -> ImportPreview:
         """Work out a previewed import again with the symbols the user chose, saving nothing.
 
         ``mappings`` is every symbol chosen so far, by the ticker as the file gives it; they apply
         over the suggestions the preview made, and the import keeps its id and its expiry.
+        ``destinations`` sends a symbol into one of the account's pies, by pie id; a symbol left
+        out goes into the account.
 
         Raises:
             UnknownImportError: If the preview does not exist, has expired or is another user's.
-            ValidationError: If a ticker is not in the file or a symbol is invalid.
+            ValidationError: If a ticker is not in the file, a symbol is invalid or a pie is not
+                the account's.
         """
         pending = self._live(user_id, import_id)
-        return self._preview_of(import_id, pending, self._override(pending.instruments, mappings))
+        return self._preview_of(
+            import_id,
+            pending,
+            self._override(pending.instruments, mappings),
+            self._destinations(pending.account_id, destinations),
+        )
+
+    def _destinations(
+        self, account_id: int, destinations: Mapping[str, int] | None
+    ) -> dict[str, int]:
+        """Return the pie of each upper-case symbol, checking each is one of the account's."""
+        wanted = {symbol.strip().upper(): pie_id for symbol, pie_id in (destinations or {}).items()}
+        pies = {pie.id for pie in self._pies.for_account(account_id)}
+        unknown = {pie_id for pie_id in wanted.values() if pie_id and pie_id not in pies}
+        if unknown:
+            raise ValidationError(f"not a pie of this account: {sorted(unknown)[0]}")
+        return {symbol: pie_id for symbol, pie_id in wanted.items() if pie_id}
 
     def _live(self, user_id: int, import_id: str) -> _Pending:
         import time
@@ -529,43 +579,51 @@ class ImportStore:
         return pending
 
     def _preview_of(
-        self, import_id: str, pending: _Pending, instruments: list[ImportInstrument]
+        self,
+        import_id: str,
+        pending: _Pending,
+        instruments: list[ImportInstrument],
+        destinations: Mapping[str, int],
     ) -> ImportPreview:
         mapped = _with_symbols(pending.rows, instruments)
         invalid = list(pending.invalid)
+        pies = [(pie.id, pie.name) for pie in self._pies.for_account(pending.account_id)]
         if PROVIDERS[pending.source].kind == "trades":
-            plan = self._plan_trades(pending.user_id, pending.account_id, mapped)
-            invalid += plan.rejected
+            plans = self._trade_plans(pending.user_id, pending.account_id, mapped, destinations)
+            trades = sorted(
+                (t for plan in plans.values() for t in plan.trades),
+                key=lambda row: (row.trade_date, row.row_number),
+            )
+            invalid += [r for plan in plans.values() for r in plan.rejected]
             invalid.sort(key=lambda row: row.row_number)
             return ImportPreview(
                 import_id,
                 pending.account_id,
                 pending.source,
-                plan.positions,
+                _positions(plans),
                 invalid,
                 "trades",
-                plan.trades,
-                plan.duplicates,
+                trades,
+                [t for plan in plans.values() for t in plan.duplicates],
                 instruments,
                 pending.skipped,
                 pending.corporate_actions,
-                self._notes(pending.user_id, plan.trades),
+                self._notes(pending.user_id, trades),
                 pending.already_imported,
+                pies,
             )
         invalid.sort(key=lambda row: row.row_number)
         return ImportPreview(
             import_id,
             pending.account_id,
             pending.source,
-            plan_average_positions(
-                [row for row in mapped if isinstance(row, AveragePriceRow)],
-                self._held(pending.account_id),
-            ),
+            self._position_plans(pending.account_id, mapped, destinations),
             invalid,
             instruments=instruments,
             skipped=pending.skipped,
             corporate_actions=pending.corporate_actions,
             already_imported=pending.already_imported,
+            pies=pies,
         )
 
     def commit(
@@ -575,6 +633,7 @@ class ImportStore:
         tickers: Iterable[str] | None = None,
         describe: Callable[[str], tuple[str, str, str, str] | None] | None = None,
         mappings: Mapping[str, str] | None = None,
+        destinations: Mapping[str, int] | None = None,
     ) -> ImportResult:
         """Write a previewed import, all of it or only the chosen tickers, and return what was set.
 
@@ -588,12 +647,17 @@ class ImportStore:
         only for tickers the account does not hold yet, and a ticker it fails on or does not know is
         saved with its ticker alone.
 
+        ``destinations`` sends a symbol into one of the account's pies, by pie id, instead of the
+        account; a symbol new to the pie starts at a 0% target and is never also added to the
+        account.
+
         The positions are worked out again from what the account holds now, so a holding changed
         since the preview is extended from its current quantity.
 
         Raises:
             UnknownImportError: If the preview does not exist, has expired or is another user's.
-            ValidationError: If a chosen ticker is not in the file, or a symbol is invalid.
+            ValidationError: If a chosen ticker is not in the file, a symbol is invalid or a pie is
+                not the account's.
             DuplicateImportError: If the file was already imported into the account.
         """
         pending = self._live(user_id, import_id)
@@ -609,17 +673,17 @@ class ImportStore:
             rows = [row for row in rows if row.ticker.upper() in chosen]
             instruments = [i for i in instruments if i.symbol and i.symbol.upper() in chosen]
 
-        trade_plan: TradePlan | None = None
+        where = self._destinations(pending.account_id, destinations)
+        plans: dict[int, TradePlan] = {}
         if PROVIDERS[pending.source].kind == "trades":
-            trade_plan = self._plan_trades(user_id, pending.account_id, rows)
-            planned = trade_plan.positions
+            plans = self._trade_plans(user_id, pending.account_id, rows, where)
+            planned = _positions(plans)
         else:
-            planned = plan_average_positions(
-                [row for row in rows if isinstance(row, AveragePriceRow)],
-                self._held(pending.account_id),
-            )
+            planned = self._position_plans(pending.account_id, rows, where)
+        trade_plan = plans.pop(0, None)
+        in_account = [p for p in planned if not p.pie_id]
         details: dict[str, tuple[str, str, str, str]] = {}
-        for position in planned:
+        for position in in_account:
             if position.existing or describe is None:
                 continue
             try:
@@ -634,23 +698,26 @@ class ImportStore:
             pending.source,
             pending.file_hash,
             pending.row_count,
-            [(p.ticker.upper(), p.quantity, p.average_price) for p in planned],
+            [(p.ticker.upper(), p.quantity, p.average_price) for p in in_account],
             details,
             trade_plan,
             [i.source_ticker for i in instruments if i.symbol],
             _mapping_source(pending.source),
             self._mapper.rows(self._to_remember(pending.source, instruments)),
-            {p.ticker.upper(): p.currency for p in planned if p.currency},
+            {p.ticker.upper(): p.currency for p in in_account if p.currency},
+            [(p.pie_id, p.ticker, p.quantity, p.average_price) for p in planned if p.pie_id],
+            plans,
         )
         del self._pending[import_id]
         unresolved = [i.source_ticker for i in instruments if not i.symbol]
-        if trade_plan is None:
+        if PROVIDERS[pending.source].kind != "trades":
             return ImportResult(planned, unresolved=unresolved)
+        every = ([trade_plan] if trade_plan else []) + list(plans.values())
         return ImportResult(
             planned,
-            len(trade_plan.trades),
-            len(trade_plan.duplicates),
-            trade_plan.rejected,
+            sum(len(plan.trades) for plan in every),
+            sum(len(plan.duplicates) for plan in every),
+            sorted((r for plan in every for r in plan.rejected), key=lambda r: r.row_number),
             unresolved,
         )
 
@@ -737,19 +804,46 @@ class ImportStore:
         user = self._users.find_by_id(user_id)
         return user is not None and user.transaction_type == "per_transaction"
 
-    def _plan_trades(
-        self, user_id: int, account_id: int, rows: Sequence[AveragePriceRow | TradeRow]
-    ) -> TradePlan:
+    def _trade_plans(
+        self,
+        user_id: int,
+        account_id: int,
+        rows: Sequence[AveragePriceRow | TradeRow],
+        destinations: Mapping[str, int],
+    ) -> dict[int, TradePlan]:
+        """Plan the trades of each destination (``0`` is the account) on its own holdings."""
+        derive = self._per_transaction(user_id)
         trades = [row for row in rows if isinstance(row, TradeRow)]
-        return plan_trades(
-            trades,
-            self._held(account_id),
-            self._imports.ledger(account_id),
-            self._imports.known_trades(account_id),
-            derive=self._per_transaction(user_id),
-        )
+        return {
+            pie_id: plan_trades(
+                group,
+                self._held(account_id, pie_id),
+                self._imports.ledger(account_id, pie_id),
+                self._imports.known_trades(account_id, pie_id),
+                derive=derive,
+            )
+            for pie_id, group in _by_destination(trades, destinations).items()
+        }
 
-    def _held(self, account_id: int) -> dict[str, tuple[float, float]]:
+    def _position_plans(
+        self,
+        account_id: int,
+        rows: Sequence[AveragePriceRow | TradeRow],
+        destinations: Mapping[str, int],
+    ) -> list[PlannedPosition]:
+        positions = [row for row in rows if isinstance(row, AveragePriceRow)]
+        return [
+            replace(position, pie_id=pie_id)
+            for pie_id, group in _by_destination(positions, destinations).items()
+            for position in plan_average_positions(group, self._held(account_id, pie_id))
+        ]
+
+    def _held(self, account_id: int, pie_id: int = 0) -> dict[str, tuple[float, float]]:
+        if pie_id:
+            return {
+                holding.symbol.upper(): (holding.quantity, holding.average_price)
+                for holding in self._pies.holdings(pie_id)
+            }
         return {
             holding.ticker.upper(): (holding.quantity, holding.average_price)
             for holding in self._holdings.for_account(account_id)

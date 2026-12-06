@@ -4,7 +4,7 @@ How a CSV becomes holdings. For what users see, read the Accounts section of the
 
 ## Scope today
 
-Steps 1 to 4: a CSV of positions (`average_price` source), of dated trades (`trades` source) or the Trading 212 History export (`trading212` source) into an **account**, with a saved ticker mapping. Importing into a pie is not built. A Trading 212 file goes through the same replay and ledger in either cost-basis mode.
+Steps 1 to 4: a CSV of positions (`average_price` source), of dated trades (`trades` source) or the Trading 212 History export (`trading212` source) into an **account**, with a saved ticker mapping. Each instrument can go into the account or one of its pies (`destinations`, below). A Trading 212 file goes through the same replay and ledger in either cost-basis mode.
 
 ## The file
 
@@ -130,3 +130,7 @@ Limits: 5 MB, 5,000 rows, 40 characters of source, 20 per ticker.
 ## Adding a source
 
 A source is a folder in `packages/integrations` (`equicast_integrations`) with a parser that takes a file-like object and returns a `ParseResult`, and an `ImportProvider` (name, label, kind `positions` or `trades`, the parser and a `matches` test on the header) added to `PROVIDERS` in `registry.py`. Parsers stay pure: no storage and no network. The package never imports `equicast`, which depends on it, so everything that needs the database, the market or the mapper (planning, tickers, the ledger) stays in core. `equicast.imports` re-exports the row types and `PRESETS` for existing callers.
+
+## Pie destinations
+
+`remap` and `commit` take `destinations`, a map of symbol to pie id (`0` or absent is the account). The planner runs once per destination, on that destination's holdings and ledger, so a pie is extended, not replaced, and an oversell is checked against the pie. A symbol new to a pie is created at a 0% target and the account's own holding is left alone; a symbol goes to one place per import. Ledger entries carry `transactions.pie_id` (migration `0023`), and a pie's `dedup_key` is prefixed `pie<id>:` so the same trade can sit in the account and in a pie. Pie holdings have no currency, so none is stored for them.

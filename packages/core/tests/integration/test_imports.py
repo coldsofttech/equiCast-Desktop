@@ -190,3 +190,44 @@ def test_trades_already_recorded_are_shown_as_duplicates(app: App) -> None:
 
     assert len(second.duplicates) == 6
     assert [(t.ticker, t.side) for t in second.trades] == [("AAPL", "BUY")]
+
+
+def _pie(app: App, path: Path) -> int:
+    from equicast.db import Database, PieRepository
+
+    return PieRepository(Database(path)).add(app.account_id, "Core", "", None).id
+
+
+def _pie_holdings(path: Path, pie_id: int) -> dict[str, tuple[float, float, float]]:
+    from equicast.db import Database, PieRepository
+
+    return {
+        h.symbol: (h.quantity, h.average_price, h.target_pct)
+        for h in PieRepository(Database(path)).holdings(pie_id)
+    }
+
+
+def test_a_symbol_imported_into_a_pie_starts_at_zero_and_leaves_the_account_alone(
+    app: App, db_path: Path
+) -> None:
+    pie_id = _pie(app, db_path)
+    preview = app.imports.preview(
+        app.user_id, app.account_id, "auto", _csv("generic-average-price.csv")
+    )
+
+    assert [pie for pie, _ in preview.pies] == [pie_id]
+    app.imports.commit(app.user_id, preview.import_id, destinations={"aapl": pie_id})
+
+    assert "AAPL" not in app.held()
+    assert "MSFT" in app.held()
+    quantity, _, target = _pie_holdings(db_path, pie_id)["AAPL"]
+    assert (quantity, target) == (15, 0)
+
+
+def test_a_destination_must_be_a_pie_of_the_account(app: App) -> None:
+    preview = app.imports.preview(
+        app.user_id, app.account_id, "auto", _csv("generic-average-price.csv")
+    )
+
+    with pytest.raises(ValidationError):
+        app.imports.remap(app.user_id, preview.import_id, {}, {"AAPL": 999})

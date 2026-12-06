@@ -66,6 +66,7 @@ def test_a_preview_lists_positions_and_bad_rows_and_saves_nothing(
         "quantity": 2,
         "average_price": 100,
         "existing": False,
+            "pie_id": 0,
     }
     assert [(r["row_number"], r["ticker"]) for r in body["invalid_rows"]] == [(4, "bad")]
     assert holdings(client, ids) == {}

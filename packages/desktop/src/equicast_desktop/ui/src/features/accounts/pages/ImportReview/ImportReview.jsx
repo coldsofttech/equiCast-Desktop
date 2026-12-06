@@ -27,6 +27,8 @@ import { SortHeader } from '../../../screener/components/ScreenerResults/SortHea
  */
 
 /** Where an instrument's symbol came from, as a reader would say it. */
+const NO_EDITS = JSON.stringify({ mappings: {}, destinations: {} });
+
 const MATCH = {
   saved: 'Saved',
   isin: 'Found by ISIN',
@@ -39,9 +41,11 @@ const MATCH = {
  * The symbol of each file ticker, with a way to correct it: type one, or find it in the market.
  *
  * @param {{ instruments: Instrument[], symbols: Record<string, string>,
- *   onChange: (ticker: string, symbol: string) => void }} props
+ *   onChange: (ticker: string, symbol: string) => void,
+ *   pies: { id: number, name: string }[], destinations: Record<string, number>,
+ *   onDestination: (ticker: string, pieId: number) => void }} props
  */
-function InstrumentTable({ instruments, symbols, onChange }) {
+function InstrumentTable({ instruments, symbols, onChange, pies, destinations, onDestination }) {
   return (
     <>
       <table className="screener-table import-table" aria-label="Instruments">
@@ -53,6 +57,7 @@ function InstrumentTable({ instruments, symbols, onChange }) {
             </th>
             <th scope="col">Symbol</th>
             <th scope="col">Match</th>
+            {pies.length > 0 && <th scope="col">Goes into</th>}
           </tr>
         </thead>
         <tbody>
@@ -79,6 +84,26 @@ function InstrumentTable({ instruments, symbols, onChange }) {
                     {MATCH[/** @type {keyof typeof MATCH} */ (item.match)]}
                   </span>
                 </td>
+                {pies.length > 0 && (
+                  <td>
+                    <div className="login-field import-destination">
+                      <select
+                        aria-label={`Destination for ${item.source_ticker}`}
+                        value={destinations[item.source_ticker] ?? 0}
+                        onChange={(event) =>
+                          onDestination(item.source_ticker, Number(event.target.value))
+                        }
+                      >
+                        <option value={0}>The account</option>
+                        {pies.map((pie) => (
+                          <option key={pie.id} value={pie.id}>
+                            {pie.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </td>
+                )}
               </tr>
             );
           })}
@@ -227,9 +252,11 @@ export function ImportReview({ user }) {
   // What the server last worked out: the first preview, then again after each symbol change.
   const [preview, setPreview] = useState(first);
   // The edits that preview already reflects, as JSON, so a change is only sent once.
-  const [applied, setApplied] = useState('{}');
+  const [applied, setApplied] = useState(NO_EDITS);
   // The symbol typed for a file ticker; a ticker left out keeps the one the preview suggested.
   const [symbols, setSymbols] = useState(/** @type {Record<string, string>} */ ({}));
+  // The pie chosen for a file ticker; a ticker left out goes into the account.
+  const [pieChoices, setPieChoices] = useState(/** @type {Record<string, number>} */ ({}));
   const [instrumentsOpen, setInstrumentsOpen] = useState(true);
   const [skippedOpen, setSkippedOpen] = useState(false);
   const [chosen, setChosen] = useState(
@@ -254,7 +281,15 @@ export function ImportReview({ user }) {
     const typed = (symbols[item.source_ticker] ?? '').trim().toUpperCase();
     if (typed && typed !== (item.symbol ?? '').toUpperCase()) edits[item.source_ticker] = typed;
   }
-  const editsKey = JSON.stringify(edits);
+  // The pie of each symbol that goes into one, by the symbol it will be imported under.
+  /** @type {Record<string, number>} */
+  const where = {};
+  for (const item of suggested) {
+    const pieId = pieChoices[item.source_ticker];
+    const symbol = (edits[item.source_ticker] ?? item.symbol ?? '').toUpperCase();
+    if (pieId && symbol) where[symbol] = pieId;
+  }
+  const editsKey = JSON.stringify({ mappings: edits, destinations: where });
   const updating = editsKey !== applied;
 
   const positions = useMemo(() => preview?.positions ?? [], [preview]);
@@ -269,14 +304,19 @@ export function ImportReview({ user }) {
   const alreadyImported = preview?.already_imported ?? [];
   // A file of market symbols needs no mapping, so the table only appears when there is something
   // to check: a broker's tickers, or a symbol that was saved or chosen.
-  const mapped = preview?.source === 'trading212' || instruments.some((i) => i.match !== 'ticker');
+  const pies = preview?.pies ?? [];
+  const mapped =
+    preview?.source === 'trading212' ||
+    pies.length > 0 ||
+    instruments.some((i) => i.match !== 'ticker');
   // Work the preview out again shortly after the last symbol change, so the positions and trades
   // follow the symbols. A position that newly appears is ticked; the others keep their state.
   useEffect(() => {
     if (editsKey === applied || !first) return undefined;
     let current = true;
     const timer = setTimeout(() => {
-      remapImport(user.id, first.import_id, JSON.parse(editsKey))
+      const { mappings, destinations } = JSON.parse(editsKey);
+      remapImport(user.id, first.import_id, mappings, destinations)
         .then((next) => {
           if (!current) return;
           const before = new Set(positions.map((item) => item.ticker));
@@ -401,7 +441,7 @@ export function ImportReview({ user }) {
     setBusy(true);
     try {
       const all = chosen.size === positions.length;
-      await commitImport(user.id, preview?.import_id, all ? null : [...chosen], edits);
+      await commitImport(user.id, preview?.import_id, all ? null : [...chosen], edits, where);
       // Replace the review in history so Back from the account does not return to a used import.
       navigate(`/accounts/${state.accountId}`, { replace: true });
     } catch (err) {
@@ -636,12 +676,17 @@ export function ImportReview({ user }) {
           <p className="muted">
             Each ticker in your file is matched to a market symbol. Correct a wrong one or fill in a
             missing one; an instrument with no symbol is left out. Your choices are remembered for
-            the next import.
+            the next import. Pick a pie to import an instrument into it instead of the account; it starts at a 0% target, so set its target in the pie.
           </p>
           <InstrumentTable
             instruments={instruments}
             symbols={symbols}
             onChange={(ticker, symbol) => setSymbols((known) => ({ ...known, [ticker]: symbol }))}
+            pies={pies}
+            destinations={pieChoices}
+            onDestination={(ticker, pieId) =>
+              setPieChoices((known) => ({ ...known, [ticker]: pieId }))
+            }
           />
         </Accordion>
       )}

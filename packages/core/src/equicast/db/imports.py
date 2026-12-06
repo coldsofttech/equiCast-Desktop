@@ -11,6 +11,11 @@ if TYPE_CHECKING:
     from equicast.imports import LedgerEntry, TradePlan
 
 
+def _pie_prefix(pie_id: int) -> str:
+    """Return what a pie's ledger keys start with; the account's keys have no prefix."""
+    return f"pie{pie_id}:" if pie_id else ""
+
+
 class ImportRepository:
     """Record imported files and write the positions they produce."""
 
@@ -46,8 +51,8 @@ class ImportRepository:
                 )
             }
 
-    def ledger(self, account_id: int) -> dict[str, list[LedgerEntry]]:
-        """Return the trades recorded for the account, by upper-case ticker."""
+    def ledger(self, account_id: int, pie_id: int = 0) -> dict[str, list[LedgerEntry]]:
+        """Return the trades recorded for the account (or one of its pies), by upper-case ticker."""
         from sqlalchemy import select
 
         from equicast.db.models import TransactionTable
@@ -57,7 +62,9 @@ class ImportRepository:
         with self._database.session() as session:
             for row in session.scalars(
                 select(TransactionTable)
-                .where(TransactionTable.account_id == account_id)
+                .where(
+                    TransactionTable.account_id == account_id, TransactionTable.pie_id == pie_id
+                )
                 .order_by(TransactionTable.id)
             ):
                 entries.setdefault(row.ticker.upper(), []).append(
@@ -70,18 +77,19 @@ class ImportRepository:
                 )
         return entries
 
-    def known_trades(self, account_id: int) -> list[tuple[str, str]]:
-        """Return the ``(ticker, dedup_key)`` of every trade recorded for the account."""
+    def known_trades(self, account_id: int, pie_id: int = 0) -> list[tuple[str, str]]:
+        """Return the ``(ticker, dedup_key)`` of every trade recorded for the account or a pie."""
         from sqlalchemy import select
 
         from equicast.db.models import TransactionTable
 
         with self._database.session() as session:
             return [
-                (ticker, key)
+                (ticker, key.removeprefix(_pie_prefix(pie_id)))
                 for ticker, key in session.execute(
                     select(TransactionTable.ticker, TransactionTable.dedup_key).where(
-                        TransactionTable.account_id == account_id
+                        TransactionTable.account_id == account_id,
+                        TransactionTable.pie_id == pie_id,
                     )
                 )
             ]
@@ -100,6 +108,8 @@ class ImportRepository:
         mapping_source: str = "",
         mappings: Iterable[tuple[str, str, str, str, str]] = (),
         currencies: Mapping[str, str] | None = None,
+        pie_positions: Iterable[tuple[int, str, float, float]] = (),
+        pie_trades: Mapping[int, TradePlan] | None = None,
     ) -> None:
         """Set each ticker's quantity and average price and record the file, all or nothing.
 
@@ -113,6 +123,10 @@ class ImportRepository:
         ``currencies`` gives a ticker its instrument's currency; a holding that already has one
         keeps it.
 
+        ``pie_positions`` are ``(pie_id, symbol, quantity, average_price)`` set the same way in
+        pies; a symbol new to a pie starts with a 0% target. ``pie_trades`` are the ledger entries
+        of each pie, recorded in the same transaction.
+
         Raises:
             DuplicateImportError: If any of ``file_tickers`` was already imported from the file.
         """
@@ -125,6 +139,7 @@ class ImportRepository:
             HoldingTable,
             ImportBatchTable,
             ImportBatchTickerTable,
+            PieHoldingTable,
             TransactionTable,
         )
         from equicast.db.ticker_mappings import add_mappings
@@ -185,28 +200,53 @@ class ImportRepository:
                 session.flush()
             except IntegrityError:
                 raise DuplicateImportError("this file was already imported") from None
+            for pie_id, symbol, quantity, average_price in pie_positions:
+                in_pie = session.scalar(
+                    select(PieHoldingTable).where(
+                        PieHoldingTable.pie_id == pie_id, PieHoldingTable.symbol == symbol
+                    )
+                )
+                if in_pie is None:
+                    session.add(
+                        PieHoldingTable(
+                            pie_id=pie_id,
+                            symbol=symbol,
+                            target_pct=0.0,
+                            quantity=quantity,
+                            average_price=average_price,
+                        )
+                    )
+                else:
+                    in_pie.quantity = quantity
+                    in_pie.average_price = average_price
+            plans = dict(pie_trades or {})
             if trades is not None:
-                for ticker, quantity, average_price in trades.openings:
+                plans[0] = trades
+            for pie_id, plan in plans.items():
+                prefix = _pie_prefix(pie_id)
+                for ticker, quantity, average_price in plan.openings:
                     session.add(
                         TransactionTable(
                             user_id=user_id,
                             account_id=account_id,
                             batch_id=None,
+                            pie_id=pie_id,
                             ticker=ticker,
                             trade_date=OPENING_DATE,
                             side="BUY",
                             quantity=quantity,
                             price=average_price,
                             cost_price=average_price,
-                            dedup_key=OPENING_KEY,
+                            dedup_key=prefix + OPENING_KEY,
                         )
                     )
-                for trade in trades.trades:
+                for trade in plan.trades:
                     session.add(
                         TransactionTable(
                             user_id=user_id,
                             account_id=account_id,
                             batch_id=batch.id,
+                            pie_id=pie_id,
                             ticker=trade.ticker.upper(),
                             trade_date=trade.trade_date,
                             side=trade.side,
@@ -217,7 +257,7 @@ class ImportRepository:
                             sdrt=trade.sdrt,
                             fx_fee=trade.fx_fee,
                             cost_price=cost_price(trade),
-                            dedup_key=trade.dedup_key,
+                            dedup_key=prefix + trade.dedup_key,
                         )
                     )
             add_mappings(session, user_id, mapping_source, mappings)
