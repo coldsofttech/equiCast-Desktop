@@ -53,27 +53,31 @@ export function SectorAllocation({ sectors, title = 'Sector allocation' }) {
   return (
     <section className="sector-allocation profile-card" aria-label={title}>
       <h3 className="sector-allocation__title">{title}</h3>
-      <div className="sector-allocation__rows">
-        {sectors.map((sector) => (
-          <Row
-            key={sector.name}
-            name={sector.name}
-            percent={sector.percent}
-            selected={sector.name === selected}
-            onSelect={() => setSelected(sector.name === selected ? '' : sector.name)}
-          />
-        ))}
-      </div>
-      {open ? (
-        <div className="sector-allocation__rows sector-allocation__industries">
-          <p className="sector-allocation__hint">{open.name} industries</p>
-          {open.industries.map((industry) => (
-            <Row key={industry.name} name={industry.name} percent={industry.percent} light />
+      <div className={`sector-allocation__body${open ? ' sector-allocation__body--split' : ''}`}>
+        <div className="sector-allocation__rows">
+          {sectors.map((sector) => (
+            <Row
+              key={sector.name}
+              name={sector.name}
+              percent={sector.percent}
+              selected={sector.name === selected}
+              onSelect={() => setSelected(sector.name === selected ? '' : sector.name)}
+            />
           ))}
         </div>
-      ) : (
-        <p className="sector-allocation__hint">Click a sector to see its industry breakdown.</p>
-      )}
+        {open ? (
+          <div className="sector-allocation__rows sector-allocation__industries">
+            <p className="sector-allocation__hint">{open.name} industries</p>
+            {open.industries.map((industry) => (
+              <Row key={industry.name} name={industry.name} percent={industry.percent} light />
+            ))}
+          </div>
+        ) : (
+          <p className="sector-allocation__hint sector-allocation__industries">
+            Click a sector to see its industry breakdown.
+          </p>
+        )}
+      </div>
     </section>
   );
 }

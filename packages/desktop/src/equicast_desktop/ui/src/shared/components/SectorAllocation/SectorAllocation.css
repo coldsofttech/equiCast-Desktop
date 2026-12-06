@@ -1,5 +1,11 @@
 .sector-allocation {
   gap: 1rem;
+  container-type: inline-size;
+}
+
+.sector-allocation__body {
+  display: grid;
+  gap: 1rem;
 }
 
 .sector-allocation__title {
@@ -74,4 +80,18 @@ button.sector-allocation__row:hover,
 .sector-allocation__industries {
   padding-top: 0.75rem;
   border-top: 1px solid var(--border);
+}
+
+@container (min-width: 800px) {
+  .sector-allocation__body--split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 2rem;
+    align-items: start;
+  }
+
+  .sector-allocation__body--split .sector-allocation__industries {
+    padding: 0 0 0 2rem;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
 }
