@@ -16,7 +16,11 @@ if TYPE_CHECKING:
         ValidationError,
     )
     from equicast.errors.holdings import HoldingExistsError, UnknownHoldingError
-    from equicast.errors.imports import DuplicateImportError, UnknownImportError
+    from equicast.errors.imports import (
+        DuplicateImportError,
+        UnknownImportError,
+        UnknownTickerMappingError,
+    )
     from equicast.errors.pies import (
         PieExistsError,
         PieHoldingInUseError,
@@ -50,6 +54,7 @@ __all__ = [
     "UnknownHoldingError",
     "UnknownImportError",
     "UnknownPieError",
+    "UnknownTickerMappingError",
     "UnknownUserError",
     "UserExistsError",
     "ValidationError",
@@ -67,7 +72,11 @@ _EXPORTS = {
         "ValidationError",
     ),
     "equicast.errors.holdings": ("HoldingExistsError", "UnknownHoldingError"),
-    "equicast.errors.imports": ("DuplicateImportError", "UnknownImportError"),
+    "equicast.errors.imports": (
+        "DuplicateImportError",
+        "UnknownImportError",
+        "UnknownTickerMappingError",
+    ),
     "equicast.errors.pies": (
         "PieExistsError",
         "PieHoldingInUseError",

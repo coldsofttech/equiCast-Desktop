@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from equicast.db.models.pie_holding import PieHoldingTable
     from equicast.db.models.recovery_answer import RecoveryAnswerTable
     from equicast.db.models.scope_rule import ScopeRuleTable
+    from equicast.db.models.ticker_mapping import TickerMappingTable
     from equicast.db.models.transaction import TransactionTable
     from equicast.db.models.user import UserTable
 
@@ -32,6 +33,7 @@ __all__ = [
     "PieTable",
     "RecoveryAnswerTable",
     "ScopeRuleTable",
+    "TickerMappingTable",
     "TransactionTable",
     "UserTable",
 ]
@@ -50,6 +52,7 @@ _EXPORTS = {
     "equicast.db.models.pie_holding": ("PieHoldingTable",),
     "equicast.db.models.recovery_answer": ("RecoveryAnswerTable",),
     "equicast.db.models.scope_rule": ("ScopeRuleTable",),
+    "equicast.db.models.ticker_mapping": ("TickerMappingTable",),
     "equicast.db.models.transaction": ("TransactionTable",),
     "equicast.db.models.user": ("UserTable",),
 }

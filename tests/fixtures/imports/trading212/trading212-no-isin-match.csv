@@ -1,0 +1,5 @@
+Action,Time,ISIN,Ticker,Name,ID,No. of shares,Price / share,Currency (Price / share),Exchange rate,Result,Currency (Result),Total,Currency (Total),Withholding tax,Currency (Withholding tax),Stamp duty reserve tax,Currency (Stamp duty reserve tax),Currency conversion fee,Currency (Currency conversion fee)
+Market buy,2024-05-06 10:00:00,XS0000000001,ZZQA,Zenith Quarry Holdings,NOM0001,10,12.50,GBX,1.0000,,GBP,1.25,GBP,,,0.01,GBP,,
+Market buy,2024-05-07 11:30:00,XS0000000002,QXTB,Quixote Textiles,NOM0002,5,48.00,USD,1.2600,,GBP,190.48,GBP,,,,,0.29,GBP
+Limit buy,2024-05-08 14:15:00,,NOIS,No ISIN Example Ltd,NOM0003,20,3.20,GBX,1.0000,,GBP,0.64,GBP,,,,,,
+Market sell,2024-06-10 09:45:00,XS0000000001,ZZQA,Zenith Quarry Holdings,NOM0004,4,14.00,GBX,1.0000,,GBP,0.56,GBP,,,,,,

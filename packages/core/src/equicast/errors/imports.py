@@ -9,3 +9,7 @@ class DuplicateImportError(AlreadyExistsError):
 
 class UnknownImportError(NotFoundError):
     """Raised when an import to commit does not exist or has expired."""
+
+
+class UnknownTickerMappingError(NotFoundError):
+    """Raised when the user has no ticker mapping with this id."""

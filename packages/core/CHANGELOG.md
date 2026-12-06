@@ -6,6 +6,9 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- Importing a Trading 212 History export, replayed by date into the account, with deposits, dividends and other rows counted and splits and similar flagged.
+- A saved ticker mapping from a broker's ticker to a market symbol, resolved by a saved choice, then the ISIN, then a guess from the currency, and remembered once an import is confirmed; mappings can be listed, changed and deleted.
+- An import leaves out an instrument with no symbol and imports the rest, instead of refusing the file.
 - Importing dated buys and sells from a CSV, replayed by date into a new transactions ledger that spots trades already imported.
 - Importing positions from a CSV into an account, extending what is already held and refusing a file that was imported before.
 - The core library behind equiCast, which never prints or exits so any front end can reuse it.

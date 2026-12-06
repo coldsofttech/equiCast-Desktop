@@ -1,10 +1,10 @@
 # Importing positions and trades
 
-How a CSV becomes holdings. For what users see, read the Accounts section of the [README](../README.md). The plan for the later steps (Trading 212 and a ticker mapping) is in `.temp/import-transactions.md`.
+How a CSV becomes holdings. For what users see, read the Accounts section of the [README](../README.md). The plan for the later steps is in `.temp/import-transactions.md`.
 
 ## Scope today
 
-Steps 1 and 2: a CSV of positions (`average_price` source) or of dated trades (`trades` source) into an **account**. Importing into a pie, correcting tickers in review and broker exports are not built.
+Steps 1 to 3: a CSV of positions (`average_price` source), of dated trades (`trades` source) or the Trading 212 History export (`trading212` source) into an **account**, with a saved ticker mapping. Importing into a pie is not built. A Trading 212 file goes through the same replay and ledger in either cost-basis mode; step 4 adds its own tests for the per-transaction mode.
 
 ## The file
 
@@ -30,9 +30,38 @@ Header names are matched case-insensitively. The file must be UTF-8 (a BOM is fi
 | `fx_rate` | No | Rate from the instrument's currency to your default currency. Kept, not applied to the average price. |
 | `sdrt`, `fx_fee` | No | Fees in your default currency. Kept, not added to the average price. |
 | `external_id` | No | Used to recognise the same trade in another file. |
-| `isin` | No | Accepted and ignored for now. |
+| `isin` | No | Used to find the market symbol (see [Ticker mapping](#ticker-mapping)). |
 
-Use `source: "auto"` to let the header decide: a file with `date` and `type` columns is read as trades, anything else as positions.
+Use `source: "auto"` to let the header decide: a file with `Action` and `Time` columns is read as Trading 212, one with `date` and `type` columns as trades, anything else as positions.
+
+## The Trading 212 file
+
+Export it from Trading 212 under **Settings, History, Export** with orders included. The reader is `equicast_integrations.trading212`.
+
+- **Required columns**: `Action`, `Time` (or `Time (UTC)`), `Ticker`, `No. of shares`, `Price / share`, `Currency (Price / share)`, `Exchange rate` and `ID`. A missing one refuses the file and names each. `ISIN`, `Name` and the fee columns are optional and never refuse a file.
+- **Trades**: `Market buy`, `Limit buy`, `Stop buy`, `Stop limit buy` and the four sells. Every other action is skipped and counted by name (deposits, withdrawals, dividends, interest, currency conversions) and shown in the review under **Not trades**.
+- **Bad rows**: a buy or sell whose data cannot be used, such as a price of `0E-10` left by a corporate action, is listed with its row number and never stops the file.
+- **Corporate actions**: a row whose action contains split, spin-off, acquisition, merger, consolidation or a stock distribution is skipped, and when it is for an instrument in the file the review warns that the share count may be wrong. They are not applied.
+- **FX**: the export's `Exchange rate` is default currency to the instrument's, so the reader inverts it once, in `parse_trading212`, to the instrument-to-default rate kept as `fx_rate`. A blank, `Not available` or zero rate is no rate.
+- **Fees**: `Stamp duty reserve tax` and `Currency conversion fee` are read as already in your default currency. They are kept on the ledger entry, not applied to the average price.
+- **GBX** is read as `GBp`.
+- **Dedup**: the order `ID` is the trade's key (`t212:<ID>`), so several exports, one per year, import cleanly and a trade in two of them counts once. A row with no `ID` falls back to a hash of the trade.
+- **Order**: in average-cost mode each file is folded into what the account holds, so the quantities agree whatever order files are imported in, but the average price follows the order, because a later file's older trades are not placed by date among the earlier ones. Import files oldest first.
+
+## Ticker mapping
+
+A broker's ticker is its own (`VUSA`, `RR`), so each distinct instrument of a file is mapped to the symbol the market provider uses (`VUSA.L`). `equicast.ticker_mapping.TickerMapper` resolves in this order:
+
+1. **Saved mapping**, per user and source, keyed by ticker and ISIN. A mapping saved without an ISIN also applies to a row that has one; one saved for an ISIN is not reused for the same ticker under another ISIN (a corporate-action swap).
+2. **ISIN lookup** through the market search, when the file gives an ISIN. Several matches are ranked: the listing in the row's currency first (`.L` for pence or pounds, the ISIN country's exchange for euro), and the rest are offered as candidates.
+3. **Guess** from the ticker and currency: USD as is, GBP or GBX as `<ticker>.L`, EUR from the ISIN's country (`DE` `.DE`, `FR` `.PA`, `NL` `.AS`, `IE` `.IR`, `IT` `.MI` and more).
+4. **None**: the instrument has no symbol and is left out unless the user types one.
+
+A failed lookup never fails the preview; it falls through to the guess. The `match` of each instrument is `saved`, `isin`, `ticker` (a guess), `manual` (typed in review) or `none`.
+
+A generic file's tickers are already market symbols, so nothing is looked up or guessed for it; a saved mapping still applies, and only a symbol the user changed in review is saved. A Trading 212 symbol is saved when the import is committed, whether suggested or typed, and only for instruments that were imported.
+
+`ticker_mappings` (migration `0020`) holds `(user_id, source, source_ticker, isin, symbol, exchange, currency, updated_at)`, unique on `(user_id, source, source_ticker, isin)`, with no foreign keys like the other tables. **Settings, Ticker mappings** lists, searches, edits and deletes them. Deleting or editing one never touches holdings already imported.
 
 ### Replay and duplicates
 
@@ -51,8 +80,10 @@ A holding's quantity is not otherwise derived from the ledger yet: editing a hol
 
 `equicast.ImportStore` in core, served by `routers/v1/users/accounts/imports.py`:
 
-1. **Preview**: `POST /api/v1/users/{user_id}/accounts/{account_id}/imports` with `{source, content}` (the file's text as JSON, so the API needs no multipart dependency). Nothing is written. The response has an `import_id`, the planned positions and the rows left out; for trades it also lists the `trades` to add and the `duplicates` to skip. The parsed rows are kept in memory (per process) for 15 minutes.
-2. **Commit**: `POST /api/v1/users/{user_id}/imports/{import_id}/commit` with `{tickers}` (`null` or omitted imports every ticker). Positions are worked out again from what the account holds at that moment, then written in one transaction (with the ledger entries, for trades). The response adds `trades_added`, `duplicates_skipped` and `rejected`.
+1. **Preview**: `POST /api/v1/users/{user_id}/accounts/{account_id}/imports` with `{source, content}` (the file's text as JSON, so the API needs no multipart dependency). Nothing is written. The response has an `import_id`, the planned positions and the rows left out; for trades it also lists the `trades` to add and the `duplicates` to skip. `instruments` lists each ticker of the file with its symbol and where it came from, `skipped` counts the rows that are not trades by action, and `corporate_actions` lists splits and the like on an imported instrument. The parsed rows are kept in memory (per process) for 15 minutes.
+2. **Commit**: `POST /api/v1/users/{user_id}/imports/{import_id}/commit` with `{tickers, mappings}`. `tickers` are symbols as the preview lists them (`null` or omitted imports every instrument that has one) and `mappings` sets or replaces a symbol by the ticker as the file gives it. An instrument with no symbol is left out and returned as `unresolved`, so a partly matched file imports the rest. Positions are worked out again from what the account holds at that moment, then written in one transaction (with the ledger entries, for trades). The response adds `trades_added`, `duplicates_skipped`, `rejected` and `unresolved`.
+
+Saved mappings are managed under `GET /api/v1/users/{user_id}/ticker-mappings` (with `q` to search), `PUT .../ticker-mappings/{mapping_id}` (`{symbol}`) and `DELETE .../ticker-mappings/{mapping_id}`.
 
 Limits: 5 MB, 5,000 rows, 40 characters of source, 20 per ticker.
 
@@ -72,10 +103,10 @@ Limits: 5 MB, 5,000 rows, 40 characters of source, 20 per ticker.
 
 | Error | HTTP |
 | --- | --- |
-| Unknown source, unreadable or oversized file, ticker not in the file (`ValidationError`) | 422 |
-| No such account (`UnknownAccountError`), unknown or expired import, or another user's (`UnknownImportError`) | 404 |
+| Unknown source, unreadable or oversized file, ticker not in the file, invalid symbol (`ValidationError`) | 422 |
+| No such account (`UnknownAccountError`), unknown or expired import, or another user's (`UnknownImportError`), no such mapping (`UnknownTickerMappingError`) | 404 |
 | File already imported (`DuplicateImportError`) | 409 |
 
 ## Adding a source
 
-A source is a function that takes a file-like object and returns a `ParseResult`, added to `PRESETS` in `equicast/imports.py`. Parsers stay pure: no storage and no network.
+A source is a folder in `packages/integrations` (`equicast_integrations`) with a parser that takes a file-like object and returns a `ParseResult`, and an `ImportProvider` (name, label, kind `positions` or `trades`, the parser and a `matches` test on the header) added to `PROVIDERS` in `registry.py`. Parsers stay pure: no storage and no network. The package never imports `equicast`, which depends on it, so everything that needs the database, the market or the mapper (planning, tickers, the ledger) stays in core. `equicast.imports` re-exports the row types and `PRESETS` for existing callers.

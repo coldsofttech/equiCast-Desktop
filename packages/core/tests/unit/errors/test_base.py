@@ -109,6 +109,7 @@ def test_the_package_exports_exactly_the_errors() -> None:
         "UnknownHoldingError",
         "UnknownImportError",
         "UnknownPieError",
+        "UnknownTickerMappingError",
         "UnknownUserError",
         "UserExistsError",
         "ValidationError",

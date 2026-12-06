@@ -17,6 +17,7 @@ classifiers = [
 ]
 dependencies = [
     "alembic>=1.13",
+    "equicast-integrations",
     "equicast-market",
     "equicast-metrics",
     "equicast-screener",
@@ -29,6 +30,7 @@ Issues = "https://github.com/coldsofttech/equiCast/issues"
 Changelog = "https://github.com/coldsofttech/equiCast/blob/main/CHANGELOG.md"
 
 [tool.uv.sources]
+equicast-integrations = { workspace = true }
 equicast-market = { workspace = true }
 equicast-metrics = { workspace = true }
 equicast-screener = { workspace = true }

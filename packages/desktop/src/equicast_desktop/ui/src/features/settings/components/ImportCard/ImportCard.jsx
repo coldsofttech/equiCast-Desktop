@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { listAccounts } from '../../../../api/accounts/index.js';
+import { ImportSourcePicker } from '../../../accounts/components/ImportSourceSelect/ImportSourceSelect.jsx';
 import { useImportFile } from '../../../accounts/hooks/useImportFile.js';
 
 const TEMPLATE = 'ticker,no_of_shares,average_price\nAAPL,10,150.25\nVOD.L,500,72.5\n';
@@ -12,7 +13,7 @@ const TRADES_TEMPLATE =
  * @param {{ user: { id: number } }} props
  */
 export function ImportCard({ user }) {
-  const { start, busy, error, inputProps } = useImportFile(user.id);
+  const { start, busy, error, pickerProps, inputProps } = useImportFile(user.id);
   const [accounts, setAccounts] = useState(/** @type {{ id: number, name: string }[]} */ ([]));
   const [accountId, setAccountId] = useState('');
 
@@ -75,6 +76,7 @@ export function ImportCard({ user }) {
               </select>
             </span>
           </label>
+          <ImportSourcePicker {...pickerProps} />
           <input {...inputProps} />
           {error && (
             <p className="login-error" role="alert">

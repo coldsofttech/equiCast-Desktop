@@ -13,6 +13,8 @@ from equicast_api.routers.v1.market.common import Market
 from equicast_api.schemas.v1 import (
     ImportCommit,
     ImportCommitResponse,
+    ImportCorporateActionResponse,
+    ImportInstrumentResponse,
     ImportInvalidRowResponse,
     ImportPositionResponse,
     ImportPreviewRequest,
@@ -21,7 +23,13 @@ from equicast_api.schemas.v1 import (
 )
 
 if TYPE_CHECKING:
-    from equicast.imports import InvalidRow, PlannedPosition, TradeRow
+    from equicast.imports import (
+        CorporateAction,
+        ImportInstrument,
+        InvalidRow,
+        PlannedPosition,
+        TradeRow,
+    )
 
 router = APIRouter(prefix="/users/{user_id}", tags=["imports"])
 
@@ -74,6 +82,24 @@ def _trade(row: TradeRow) -> ImportTradeResponse:
     )
 
 
+def _instrument(instrument: ImportInstrument) -> ImportInstrumentResponse:
+    return ImportInstrumentResponse(
+        source_ticker=instrument.source_ticker,
+        isin=instrument.isin,
+        currency=instrument.currency,
+        symbol=instrument.symbol,
+        match=instrument.match,
+        candidates=instrument.candidates,
+        rows=instrument.rows,
+    )
+
+
+def _corporate_action(action: CorporateAction) -> ImportCorporateActionResponse:
+    return ImportCorporateActionResponse(
+        row_number=action.row_number, ticker=action.ticker, action=action.action
+    )
+
+
 def _invalid(row: InvalidRow) -> ImportInvalidRowResponse:
     return ImportInvalidRowResponse(row_number=row.row_number, ticker=row.ticker, reason=row.reason)
 
@@ -84,9 +110,18 @@ def _invalid(row: InvalidRow) -> ImportInvalidRowResponse:
     responses=PREVIEW_ERRORS,
 )
 def preview_import(
-    user_id: UserId, account_id: AccountId, body: ImportPreviewRequest, imports: Imports
+    user_id: UserId,
+    account_id: AccountId,
+    body: ImportPreviewRequest,
+    imports: Imports,
+    market: Market,
 ) -> ImportPreviewResponse:
     """Read a file and return what it would write. Nothing is saved until commit.
+
+    Each ticker in the file is mapped to a market symbol: one you saved earlier, else one found by
+    the ISIN, else a guess from the currency. `instruments` lists them with where each came from,
+    so a wrong or missing one can be corrected at commit. Rows that are not trades are counted in
+    `skipped`, and a split or similar on an imported instrument is in `corporate_actions`.
 
     A trades file is replayed by date: the positions are what the trades leave, `duplicates` are
     trades already imported, and a sell larger than the quantity held on its date is listed in
@@ -94,8 +129,11 @@ def preview_import(
     """
     from equicast import DuplicateImportError, UnknownAccountError
 
+    def find(query: str) -> list[str]:
+        return [found.symbol for found in market.search(query, 5)]
+
     try:
-        preview = imports.preview(user_id, account_id, body.source, body.content.encode())
+        preview = imports.preview(user_id, account_id, body.source, body.content.encode(), find)
     except UnknownAccountError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except DuplicateImportError as exc:
@@ -110,6 +148,9 @@ def preview_import(
         trades=[_trade(row) for row in preview.trades],
         duplicates=[_trade(row) for row in preview.duplicates],
         invalid_rows=[_invalid(row) for row in preview.invalid_rows],
+        instruments=[_instrument(instrument) for instrument in preview.instruments],
+        skipped=preview.skipped,
+        corporate_actions=[_corporate_action(action) for action in preview.corporate_actions],
     )
 
 
@@ -121,7 +162,11 @@ def preview_import(
 def commit_import(
     user_id: UserId, import_id: ImportId, body: ImportCommit, imports: Imports, market: Market
 ) -> ImportCommitResponse:
-    """Write a previewed import: every ticker in the file, or only the chosen ones.
+    """Write a previewed import: every instrument that has a symbol, or only the chosen ones.
+
+    `mappings` sets the symbol of an instrument the preview could not match, or replaces one it
+    suggested. An instrument still without a symbol is left out and listed in `unresolved`. The
+    symbols used are remembered for the next import.
 
     A ticker the account does not hold yet is saved with its name, exchange, type and website from
     the market provider, when it knows it.
@@ -135,7 +180,7 @@ def commit_import(
         return found.name, found.exchange, found.quote_type, found.website
 
     try:
-        result = imports.commit(user_id, import_id, body.tickers, describe)
+        result = imports.commit(user_id, import_id, body.tickers, describe, body.mappings)
     except UnknownImportError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except DuplicateImportError as exc:
@@ -147,4 +192,5 @@ def commit_import(
         trades_added=result.trades_added,
         duplicates_skipped=result.duplicates_skipped,
         rejected=[_invalid(row) for row in result.rejected],
+        unresolved=result.unresolved,
     )

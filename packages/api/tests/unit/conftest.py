@@ -14,6 +14,7 @@ from equicast import (
     IsinStore,
     PieStore,
     SettingsStore,
+    TickerMapper,
     UserStore,
 )
 from equicast.community import CommunityIsinList
@@ -37,6 +38,7 @@ from equicast_api.routers.v1.users.accounts.holdings import get_holding_store
 from equicast_api.routers.v1.users.accounts.imports import get_import_store
 from equicast_api.routers.v1.users.accounts.pies import get_pie_store
 from equicast_api.routers.v1.users.isin import get_isin_store
+from equicast_api.routers.v1.users.ticker_mappings import get_ticker_mapper
 from equicast_api.routers.v1.users.users import get_settings_store, get_user_store
 
 
@@ -139,6 +141,7 @@ def stores(tmp_path: Path) -> SimpleNamespace:
         pies=PieStore(path),
         isins=IsinStore(path, isin_list),
         isin_list=isin_list,
+        mapper=TickerMapper(path),
         app_settings=AppSettingsStore(path),
     )
 
@@ -171,6 +174,7 @@ def client(
     app.dependency_overrides[get_import_store] = lambda: stores.imports
     app.dependency_overrides[get_pie_store] = lambda: stores.pies
     app.dependency_overrides[get_isin_store] = lambda: stores.isins
+    app.dependency_overrides[get_ticker_mapper] = lambda: stores.mapper
     app.dependency_overrides[get_app_settings] = lambda: stores.app_settings
     app.dependency_overrides[get_user_guid] = lambda: "test-user"
     app.dependency_overrides[get_market_search] = lambda: market

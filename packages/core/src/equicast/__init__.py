@@ -34,6 +34,7 @@ if TYPE_CHECKING:
         UnknownHoldingError,
         UnknownImportError,
         UnknownPieError,
+        UnknownTickerMappingError,
         UnknownUserError,
         UserExistsError,
         ValidationError,
@@ -54,6 +55,7 @@ if TYPE_CHECKING:
     )
     from equicast.pies import PieStore
     from equicast.settings import AppSettingsStore, SettingsStore
+    from equicast.ticker_mapping import TickerMapper
     from equicast.users import UserStore
 
 __all__ = [
@@ -90,11 +92,13 @@ __all__ = [
     "RecoveryNotSetError",
     "ResolvedIsin",
     "SettingsStore",
+    "TickerMapper",
     "TooManyAttemptsError",
     "UnknownAccountError",
     "UnknownHoldingError",
     "UnknownImportError",
     "UnknownPieError",
+    "UnknownTickerMappingError",
     "UnknownUserError",
     "User",
     "UserExistsError",
@@ -130,6 +134,7 @@ _EXPORTS = {
         "UnknownHoldingError",
         "UnknownImportError",
         "UnknownPieError",
+        "UnknownTickerMappingError",
         "UnknownUserError",
         "UserExistsError",
         "ValidationError",
@@ -150,6 +155,7 @@ _EXPORTS = {
     ),
     "equicast.pies": ("PieStore",),
     "equicast.settings": ("AppSettingsStore", "SettingsStore"),
+    "equicast.ticker_mapping": ("TickerMapper",),
     "equicast.users": ("UserStore",),
 }
 _LAZY = {name: module for module, names in _EXPORTS.items() for name in names}

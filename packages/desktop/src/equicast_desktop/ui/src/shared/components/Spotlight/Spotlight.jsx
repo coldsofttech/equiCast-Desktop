@@ -20,7 +20,7 @@ export function Spotlight({ open, label, onClose, children }) {
   useEffect(() => {
     if (!open) return undefined;
     const opener = /** @type {HTMLElement | null} */ (document.activeElement);
-    panelRef.current?.querySelector('input')?.focus();
+    panelRef.current?.querySelector('input, [data-autofocus]')?.focus();
     return () => opener?.focus?.();
   }, [open]);
 

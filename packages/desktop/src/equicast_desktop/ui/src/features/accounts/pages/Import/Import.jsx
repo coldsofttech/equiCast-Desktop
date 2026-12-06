@@ -1,4 +1,5 @@
 import { ImportCard } from '../../../settings/components/ImportCard/ImportCard.jsx';
+import { TickerMappingsCard } from '../../../settings/components/TickerMappingsCard/TickerMappingsCard.jsx';
 
 /**
  * Standalone page for importing positions from a CSV into one of the user's accounts.
@@ -16,6 +17,7 @@ export function Import({ user }) {
       <div className="settings-pair">
         <ImportCard user={user} />
       </div>
+      <TickerMappingsCard user={user} />
     </section>
   );
 }

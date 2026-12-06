@@ -1,0 +1,10 @@
+Action,Time,ISIN,Ticker,Name,ID,No. of shares,Price / share,Currency (Price / share),Exchange rate,Result,Currency (Result),Total,Currency (Total),Withholding tax,Currency (Withholding tax),Stamp duty reserve tax,Currency (Stamp duty reserve tax),Currency conversion fee,Currency (Currency conversion fee)
+Deposit,2025-01-06 09:00:00,,,,D0101,,,,,,,2000.00,GBP,,,,,,
+Market buy,2025-01-14 14:32:05,US5949181045,MSFT,Microsoft,EOF0101,3,415.20,USD,1.2300,,GBP,1012.68,GBP,,,,,1.52,GBP
+Limit buy,2025-02-03 10:05:40,GB00BH4HKS39,VOD,Vodafone Group,EOF0102,400,71.40,GBX,1.0000,,GBP,285.60,GBP,,,1.43,GBP,,
+Market buy,2025-02-21 15:10:00,IE00B3RBWM25,VWRL,Vanguard FTSE All-World UCITS ETF,EOF0103,10,105.80,GBX,1.0000,,GBP,10.58,GBP,,,0.05,GBP,,
+Dividend (Ordinary),2025-03-14 00:00:00,US5949181045,MSFT,Microsoft,DIV0101,3,0.83,USD,1.2900,1.93,GBP,1.93,GBP,0.37,USD,,,,
+Market sell,2025-04-09 16:01:22,US5949181045,MSFT,Microsoft,EOF0104,1,388.50,USD,1.3000,,GBP,298.85,GBP,,,,,0.45,GBP
+Market buy,2025-05-19 11:45:30,US0378331005,AAPL,Apple,EOF0105,5,192.30,USD,1.3300,,GBP,722.93,GBP,,,,,1.08,GBP
+Interest on cash,2025-06-30 00:00:00,,,,INT0101,,,,,,,3.12,GBP,,,,,,
+Market sell,2025-09-02 09:30:15,GB00BH4HKS39,VOD,Vodafone Group,EOF0106,150,74.10,GBX,1.0000,,GBP,111.15,GBP,,,,,,

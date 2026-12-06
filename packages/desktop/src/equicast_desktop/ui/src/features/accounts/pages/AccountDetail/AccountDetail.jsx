@@ -17,6 +17,7 @@ import { Drawer } from '../../../../shared/components/Drawer/Drawer.jsx';
 import { EmptyState } from '../../../../shared/components/EmptyState/EmptyState.jsx';
 import { HoldingSearch } from '../../../../shared/components/HoldingSearch/HoldingSearch.jsx';
 import { HoldingCard } from '../../../../shared/components/HoldingCard/HoldingCard.jsx';
+import { ImportSourcePicker } from '../../components/ImportSourceSelect/ImportSourceSelect.jsx';
 import { useImportFile } from '../../hooks/useImportFile.js';
 import { PieForm } from '../../components/PieForm/PieForm.jsx';
 import { Spotlight } from '../../../../shared/components/Spotlight/Spotlight.jsx';
@@ -304,6 +305,7 @@ export function AccountDetail({ user, balancesHidden = false }) {
       </Drawer>
 
       <input {...importFile.inputProps} />
+      <ImportSourcePicker {...importFile.pickerProps} />
       <Drawer open={addingPie} title="Add pie" onClose={closePieForm}>
         <PieForm
           submitLabel="Add pie"

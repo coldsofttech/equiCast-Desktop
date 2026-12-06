@@ -11,6 +11,7 @@ import {
 } from '../../../../shared/components/InstrumentLabel/InstrumentLabel.jsx';
 import '../../../screener/pages/Screener/Screener.css';
 import '../../../screener/components/ScreenerResults/ScreenerTable.css';
+import { SymbolSearch } from '../../../../shared/components/SymbolSearch/SymbolSearch.jsx';
 import { SortHeader } from '../../../screener/components/ScreenerResults/SortHeader.jsx';
 
 /**
@@ -20,7 +21,72 @@ import { SortHeader } from '../../../screener/components/ScreenerResults/SortHea
  * @typedef {{ row_number: number, ticker: string | null, reason: string }} InvalidRow
  * @typedef {{ row_number: number, trade_date: string, ticker: string, side: string,
  *   no_of_shares: number, price: number, currency: string | null }} Trade
+ * @typedef {{ source_ticker: string, isin: string | null, currency: string | null,
+ *   symbol: string | null, match: string, candidates: string[], rows: number }} Instrument
+ * @typedef {{ row_number: number, ticker: string, action: string }} CorporateAction
  */
+
+/** Where an instrument's symbol came from, as a reader would say it. */
+const MATCH = {
+  saved: 'Saved',
+  isin: 'Found by ISIN',
+  ticker: 'Guessed',
+  manual: 'Chosen',
+  none: 'Not found',
+};
+
+/**
+ * The symbol of each file ticker, with a way to correct it: type one, or find it in the market.
+ *
+ * @param {{ instruments: Instrument[], symbols: Record<string, string>,
+ *   onChange: (ticker: string, symbol: string) => void }} props
+ */
+function InstrumentTable({ instruments, symbols, onChange }) {
+  return (
+    <>
+      <table className="screener-table import-table" aria-label="Instruments">
+        <thead>
+          <tr>
+            <th scope="col">In your file</th>
+            <th scope="col" className="num">
+              Rows
+            </th>
+            <th scope="col">Symbol</th>
+            <th scope="col">Match</th>
+          </tr>
+        </thead>
+        <tbody>
+          {instruments.map((item) => {
+            const value = symbols[item.source_ticker] ?? item.symbol ?? '';
+            return (
+              <tr key={`${item.source_ticker}|${item.isin ?? ''}`}>
+                <td>
+                  <strong>{item.source_ticker}</strong>
+                  {item.isin && <span className="muted"> {item.isin}</span>}
+                </td>
+                <td className="num">{item.rows}</td>
+                <td>
+                  <SymbolSearch
+                    value={value}
+                    onChange={(symbol) => onChange(item.source_ticker, symbol)}
+                    label={`Symbol for ${item.source_ticker}`}
+                    fallbackQuery={item.isin || item.source_ticker}
+                    placeholder="Type a symbol, then press Enter"
+                  />
+                </td>
+                <td>
+                  <span className="chip">
+                    {MATCH[/** @type {keyof typeof MATCH} */ (item.match)]}
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
+  );
+}
 
 /**
  * A plain table of trades, in the order the API sends them (by date).
@@ -100,7 +166,8 @@ function sorted(rows, key, ascending) {
   return [...rows].sort((a, b) => {
     const x = key(a);
     const y = key(b);
-    const order = typeof x === 'number' && typeof y === 'number' ? x - y : `${x}`.localeCompare(`${y}`);
+    const order =
+      typeof x === 'number' && typeof y === 'number' ? x - y : `${x}`.localeCompare(`${y}`);
     return ascending ? order : -order;
   });
 }
@@ -130,7 +197,12 @@ function Accordion({ id, title, count, open, onToggle, children }) {
         </button>
       </h2>
       {open && (
-        <div className="import-accordion-panel" id={`${id}-panel`} role="region" aria-labelledby={`${id}-button`}>
+        <div
+          className="import-accordion-panel"
+          id={`${id}-panel`}
+          role="region"
+          aria-labelledby={`${id}-button`}
+        >
           {children}
         </div>
       )}
@@ -146,10 +218,15 @@ function Accordion({ id, title, count, open, onToggle, children }) {
 export function ImportReview({ user }) {
   const { state } = useLocation();
   const navigate = useNavigate();
-  const preview = /** @type {{ import_id: string, kind?: string, positions: Position[],
-   *   trades?: Trade[], duplicates?: Trade[], invalid_rows: InvalidRow[] } | undefined} */ (
-    state?.preview
-  );
+  const preview =
+    /** @type {{ import_id: string, source?: string, kind?: string,
+     *   positions: Position[], trades?: Trade[], duplicates?: Trade[], invalid_rows: InvalidRow[],
+     *   instruments?: Instrument[], skipped?: Record<string, number>,
+     *   corporate_actions?: CorporateAction[] } | undefined} */ (state?.preview);
+  // The symbol typed for a file ticker; a ticker left out keeps the one the preview suggested.
+  const [symbols, setSymbols] = useState(/** @type {Record<string, string>} */ ({}));
+  const [instrumentsOpen, setInstrumentsOpen] = useState(true);
+  const [skippedOpen, setSkippedOpen] = useState(false);
   const [chosen, setChosen] = useState(
     () => new Set((preview?.positions ?? []).map((item) => item.ticker)),
   );
@@ -170,14 +247,18 @@ export function ImportReview({ user }) {
   const trades = useMemo(() => preview?.trades ?? [], [preview]);
   const duplicates = useMemo(() => preview?.duplicates ?? [], [preview]);
   const isTrades = preview?.kind === 'trades';
+  const instruments = useMemo(() => preview?.instruments ?? [], [preview]);
+  const skipped = Object.entries(preview?.skipped ?? {});
+  const corporateActions = preview?.corporate_actions ?? [];
+  // A file of market symbols needs no mapping, so the table only appears when there is something
+  // to check: a broker's tickers, or a symbol that was saved or chosen.
+  const mapped = preview?.source === 'trading212' || instruments.some((i) => i.match !== 'ticker');
   const [details, setDetails] = useState(/** @type {Record<string, Details>} */ ({}));
 
   // The file only has tickers, so look up each one's name, type and icon; a miss leaves it bare.
   useEffect(() => {
     let current = true;
-    const tickers = new Set(
-      [...positions, ...trades, ...duplicates].map((item) => item.ticker),
-    );
+    const tickers = new Set([...positions, ...trades, ...duplicates].map((item) => item.ticker));
     for (const ticker of tickers) {
       Promise.allSettled([getInstrument(ticker), getStats(ticker)]).then(([found, stats]) => {
         if (!current) return;
@@ -228,7 +309,11 @@ export function ImportReview({ user }) {
       ticker: (/** @type {InvalidRow} */ row) => row.ticker ?? '',
       reason: (/** @type {InvalidRow} */ row) => row.reason,
     };
-    return sorted(rows, keys[/** @type {keyof typeof keys} */ (errorSort.key)], errorSort.ascending);
+    return sorted(
+      rows,
+      keys[/** @type {keyof typeof keys} */ (errorSort.key)],
+      errorSort.ascending,
+    );
   }, [invalid, query, errorSort]);
 
   if (!preview) return <Navigate to="/import" replace />;
@@ -238,7 +323,10 @@ export function ImportReview({ user }) {
     setSort((current) => ({ key, ascending: current.key === key ? !current.ascending : true }));
   /** @param {string} key */
   const sortErrorsBy = (key) =>
-    setErrorSort((current) => ({ key, ascending: current.key === key ? !current.ascending : true }));
+    setErrorSort((current) => ({
+      key,
+      ascending: current.key === key ? !current.ascending : true,
+    }));
 
   /** @param {string} ticker */
   function toggle(ticker) {
@@ -261,12 +349,32 @@ export function ImportReview({ user }) {
     });
   }
 
+  // Symbols the user typed that differ from the suggestion, by the ticker as the file gives it.
+  /** @type {Record<string, string>} */
+  const edits = {};
+  for (const item of instruments) {
+    const typed = (symbols[item.source_ticker] ?? '').trim().toUpperCase();
+    if (typed && typed !== (item.symbol ?? '').toUpperCase()) edits[item.source_ticker] = typed;
+  }
+  // An instrument with no symbol joins the import once the user gives it one.
+  const added = instruments.filter((item) => !item.symbol && edits[item.source_ticker]);
+
   async function submit() {
     setError('');
     setBusy(true);
     try {
       const all = chosen.size === positions.length;
-      await commitImport(user.id, preview?.import_id, all ? null : [...chosen]);
+      // A ticked position keeps its place under the symbol it was changed to.
+      const renamed = new Map(
+        instruments
+          .filter((item) => item.symbol && edits[item.source_ticker])
+          .map((item) => [item.symbol, edits[item.source_ticker]]),
+      );
+      const tickers = [
+        ...[...chosen].map((ticker) => renamed.get(ticker) ?? ticker),
+        ...added.map((item) => edits[item.source_ticker]),
+      ];
+      await commitImport(user.id, preview?.import_id, all ? null : tickers, edits);
       // Replace the review in history so Back from the account does not return to a used import.
       navigate(`/accounts/${state.accountId}`, { replace: true });
     } catch (err) {
@@ -290,22 +398,31 @@ export function ImportReview({ user }) {
           <p className="muted">
             {accountName ? `Into ${accountName}. ` : ''}
             {isTrades
-              ? 'Your trades are replayed in date order; the shares and average price below are what each holding ends with. Tick the holdings to bring in, then import.'
+              ? 'Trades are replayed in date order. Tick the holdings to bring in, then import.'
               : 'Tick the positions to bring in, then import.'}
           </p>
         </div>
         <button
           type="button"
           className="login-submit profile-save"
-          disabled={busy || chosen.size === 0}
+          disabled={busy || chosen.size + added.length === 0}
           onClick={submit}
         >
-          Import {chosen.size} {chosen.size === 1 ? 'position' : 'positions'}
+          Import {chosen.size + added.length}{' '}
+          {chosen.size + added.length === 1 ? 'position' : 'positions'}
         </button>
       </div>
       {error && (
         <p className="login-error" role="alert">
           {error}
+        </p>
+      )}
+      {corporateActions.length > 0 && (
+        <p className="login-error" role="status">
+          Your file has {corporateActions.length === 1 ? 'a corporate action' : 'corporate actions'}{' '}
+          for {[...new Set(corporateActions.map((a) => a.ticker))].join(', ')} (
+          {[...new Set(corporateActions.map((a) => a.action))].join(', ')}). They are not applied,
+          so check the share count after importing.
         </p>
       )}
 
@@ -417,7 +534,10 @@ export function ImportReview({ user }) {
                   </td>
                   <td className="num">{item.quantity}</td>
                   <td className="num">
-                    {formatPrice(item.average_price, details[item.ticker]?.currency || defaultCurrency)}
+                    {formatPrice(
+                      item.average_price,
+                      details[item.ticker]?.currency || defaultCurrency,
+                    )}
                   </td>
                 </tr>
               ))}
@@ -468,6 +588,56 @@ export function ImportReview({ user }) {
         </Accordion>
       )}
 
+      {mapped && instruments.length > 0 && (
+        <Accordion
+          id="import-instruments"
+          title="Instruments"
+          count={instruments.length}
+          open={instrumentsOpen}
+          onToggle={() => setInstrumentsOpen((open) => !open)}
+        >
+          <p className="muted">
+            Each ticker in your file is matched to a market symbol. Correct a wrong one or fill in a
+            missing one; an instrument with no symbol is left out. Your choices are remembered for
+            the next import.
+          </p>
+          <InstrumentTable
+            instruments={instruments}
+            symbols={symbols}
+            onChange={(ticker, symbol) => setSymbols((known) => ({ ...known, [ticker]: symbol }))}
+          />
+        </Accordion>
+      )}
+
+      {skipped.length > 0 && (
+        <Accordion
+          id="import-skipped"
+          title="Not trades"
+          count={skipped.reduce((sum, [, rows]) => sum + rows, 0)}
+          open={skippedOpen}
+          onToggle={() => setSkippedOpen((open) => !open)}
+        >
+          <table className="screener-table import-table" aria-label="Rows that are not trades">
+            <thead>
+              <tr>
+                <th scope="col">Action</th>
+                <th scope="col" className="num">
+                  Rows
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {skipped.map(([action, rows]) => (
+                <tr key={action}>
+                  <td>{action}</td>
+                  <td className="num">{rows}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Accordion>
+      )}
+
       <Accordion
         id="import-left-out"
         title="Left out"
@@ -476,7 +646,9 @@ export function ImportReview({ user }) {
         onToggle={() => setLeftOutOpen((open) => !open)}
       >
         {visibleInvalid.length === 0 ? (
-          <p className="muted">{invalid.length === 0 ? 'No rows were left out.' : 'No rows match.'}</p>
+          <p className="muted">
+            {invalid.length === 0 ? 'No rows were left out.' : 'No rows match.'}
+          </p>
         ) : (
           <table className="screener-table import-table import-table-errors">
             <thead>
@@ -504,7 +676,6 @@ export function ImportReview({ user }) {
           </table>
         )}
       </Accordion>
-
     </section>
   );
 }

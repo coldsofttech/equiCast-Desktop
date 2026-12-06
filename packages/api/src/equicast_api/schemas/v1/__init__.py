@@ -73,6 +73,8 @@ if TYPE_CHECKING:
     from equicast_api.schemas.v1.users.accounts.imports import (
         ImportCommit,
         ImportCommitResponse,
+        ImportCorporateActionResponse,
+        ImportInstrumentResponse,
         ImportInvalidRowResponse,
         ImportPositionResponse,
         ImportPreviewRequest,
@@ -91,6 +93,10 @@ if TYPE_CHECKING:
     from equicast_api.schemas.v1.users.password import PasswordChange
     from equicast_api.schemas.v1.users.recovery import RecoveryStatusResponse, RecoveryUpdate
     from equicast_api.schemas.v1.users.settings import SettingsUpdate
+    from equicast_api.schemas.v1.users.ticker_mappings import (
+        TickerMappingResponse,
+        TickerMappingUpdate,
+    )
     from equicast_api.schemas.v1.users.users import AccountDelete, ProfileUpdate, UserResponse
     from equicast_api.schemas.v1.whoami import WhoAmIResponse
 
@@ -167,6 +173,10 @@ _EXPORTS = {
     "equicast_api.schemas.v1.users.password": ("PasswordChange",),
     "equicast_api.schemas.v1.users.recovery": ("RecoveryStatusResponse", "RecoveryUpdate"),
     "equicast_api.schemas.v1.users.settings": ("SettingsUpdate",),
+    "equicast_api.schemas.v1.users.ticker_mappings": (
+        "TickerMappingResponse",
+        "TickerMappingUpdate",
+    ),
     "equicast_api.schemas.v1.users.users": ("AccountDelete", "ProfileUpdate", "UserResponse"),
     "equicast_api.schemas.v1.users.accounts.accounts": (
         "AccountCreate",
@@ -179,6 +189,8 @@ _EXPORTS = {
     "equicast_api.schemas.v1.users.accounts.imports": (
         "ImportCommit",
         "ImportCommitResponse",
+        "ImportCorporateActionResponse",
+        "ImportInstrumentResponse",
         "ImportInvalidRowResponse",
         "ImportPositionResponse",
         "ImportPreviewRequest",
@@ -231,6 +243,8 @@ __all__ = [
     "HoldingResponse",
     "ImportCommit",
     "ImportCommitResponse",
+    "ImportCorporateActionResponse",
+    "ImportInstrumentResponse",
     "ImportInvalidRowResponse",
     "ImportPositionResponse",
     "ImportPreviewRequest",
@@ -284,6 +298,8 @@ __all__ = [
     "SplitEventResponse",
     "StatsResponse",
     "ThreadsRequest",
+    "TickerMappingResponse",
+    "TickerMappingUpdate",
     "TickerRequestResponse",
     "UserResponse",
     "WhoAmIResponse",

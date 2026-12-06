@@ -4,6 +4,7 @@
 [tool.uv.workspace]
 members = [
   "packages/market",
+  "packages/integrations",
   "packages/metrics",
   "packages/screener",
   "packages/core",
@@ -13,6 +14,7 @@ members = [
 
 [tool.uv.sources]
 equicast-market = { workspace = true }
+equicast-integrations = { workspace = true }
 equicast-metrics = { workspace = true }
 equicast-screener = { workspace = true }
 equicast = { workspace = true }
@@ -55,6 +57,7 @@ api = "equicast_api"
 line-length = 100
 src = [
   "packages/market/src",
+  "packages/integrations/src",
   "packages/screener/src",
   "packages/core/src",
   "packages/api/src",
@@ -74,7 +77,7 @@ select = ["B", "C4", "E", "F", "I", "PT", "RUF", "S", "SIM", "T20", "UP", "W"]
 [tool.mypy]
 strict = true
 explicit_package_bases = true
-mypy_path = "packages/market/src:packages/screener/src:packages/core/src:packages/api/src:packages/desktop/src"
+mypy_path = "packages/market/src:packages/integrations/src:packages/screener/src:packages/core/src:packages/api/src:packages/desktop/src"
 files = ["packages", "tests", "conftest.py"]
 exclude = ["/build/", "/node_modules/"]
 

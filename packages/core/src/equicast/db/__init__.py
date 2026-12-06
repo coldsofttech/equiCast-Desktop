@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from equicast.db.pies import PieHoldingRow, PieRepository, PieRow
     from equicast.db.scope import ScopeRepository, ScopeRow
     from equicast.db.settings import SettingsRepository
+    from equicast.db.ticker_mappings import TickerMappingRepository, TickerMappingRow
     from equicast.db.users import UserRepository, UserRow
 
 __all__ = [
@@ -31,6 +32,8 @@ __all__ = [
     "ScopeRepository",
     "ScopeRow",
     "SettingsRepository",
+    "TickerMappingRepository",
+    "TickerMappingRow",
     "UserRepository",
     "UserRow",
     "default_db_path",
@@ -48,6 +51,7 @@ _EXPORTS = {
     "equicast.db.pies": ("PieHoldingRow", "PieRepository", "PieRow"),
     "equicast.db.scope": ("ScopeRepository", "ScopeRow"),
     "equicast.db.settings": ("SettingsRepository",),
+    "equicast.db.ticker_mappings": ("TickerMappingRepository", "TickerMappingRow"),
     "equicast.db.users": ("UserRepository", "UserRow"),
 }
 _LAZY = {name: module for module, names in _EXPORTS.items() for name in names}

@@ -729,6 +729,24 @@
       },
       "ImportCommit": {
         "properties": {
+          "mappings": {
+            "additionalProperties": {
+              "maxLength": 20,
+              "type": "string"
+            },
+            "description": "Symbols chosen in review, by the ticker as the file gives it. They replace the suggestion and are remembered for the next import.",
+            "examples": [
+              {
+                "VUSA": "VUSA.L"
+              }
+            ],
+            "maxProperties": 5000,
+            "propertyNames": {
+              "maxLength": 40
+            },
+            "title": "Mappings",
+            "type": "object"
+          },
           "tickers": {
             "anyOf": [
               {
@@ -743,7 +761,7 @@
                 "type": "null"
               }
             ],
-            "description": "The tickers to import; leave out to import every ticker in the file.",
+            "description": "The symbols to import, as the preview lists them after mapping; leave out to import every one that has a symbol.",
             "title": "Tickers"
           }
         },
@@ -752,11 +770,39 @@
       },
       "ImportCommitResponse": {
         "properties": {
+          "duplicates_skipped": {
+            "default": 0,
+            "description": "Trades already imported, left out.",
+            "title": "Duplicates Skipped",
+            "type": "integer"
+          },
           "positions": {
             "items": {
               "$ref": "#/components/schemas/ImportPositionResponse"
             },
             "title": "Positions",
+            "type": "array"
+          },
+          "rejected": {
+            "description": "Sells left out because they exceeded the quantity held.",
+            "items": {
+              "$ref": "#/components/schemas/ImportInvalidRowResponse"
+            },
+            "title": "Rejected",
+            "type": "array"
+          },
+          "trades_added": {
+            "default": 0,
+            "description": "Trades recorded; 0 for an average-price file.",
+            "title": "Trades Added",
+            "type": "integer"
+          },
+          "unresolved": {
+            "description": "Tickers with no symbol, which were not imported.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unresolved",
             "type": "array"
           }
         },
@@ -764,6 +810,98 @@
           "positions"
         ],
         "title": "ImportCommitResponse",
+        "type": "object"
+      },
+      "ImportCorporateActionResponse": {
+        "properties": {
+          "action": {
+            "description": "For example `Stock split open`; it is not applied.",
+            "title": "Action",
+            "type": "string"
+          },
+          "row_number": {
+            "title": "Row Number",
+            "type": "integer"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row_number",
+          "ticker",
+          "action"
+        ],
+        "title": "ImportCorporateActionResponse",
+        "type": "object"
+      },
+      "ImportInstrumentResponse": {
+        "properties": {
+          "candidates": {
+            "description": "Other symbols an ISIN lookup found, best first.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "match": {
+            "description": "Where the symbol came from: `saved`, `isin`, `ticker`, `manual` or `none`.",
+            "title": "Match",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Rows of the file for this instrument.",
+            "title": "Rows",
+            "type": "integer"
+          },
+          "source_ticker": {
+            "description": "The ticker as the file gives it.",
+            "title": "Source Ticker",
+            "type": "string"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The market symbol it maps to; null when nothing matched.",
+            "title": "Symbol"
+          }
+        },
+        "required": [
+          "source_ticker",
+          "match",
+          "rows"
+        ],
+        "title": "ImportInstrumentResponse",
         "type": "object"
       },
       "ImportInvalidRowResponse": {
@@ -850,9 +988,9 @@
             "type": "string"
           },
           "source": {
-            "description": "How to read the file; `average_price` is a CSV of ticker, shares and price.",
+            "description": "How to read the file: `average_price` is a CSV of ticker, shares and price, `trades` is a CSV of dated BUY and SELL rows, `trading212` is the Trading 212 History export, and `auto` picks one from the header.",
             "examples": [
-              "average_price"
+              "auto"
             ],
             "maxLength": 40,
             "title": "Source",
@@ -868,17 +1006,47 @@
       },
       "ImportPreviewResponse": {
         "properties": {
+          "corporate_actions": {
+            "description": "Splits and the like on an imported instrument, which change a share count.",
+            "items": {
+              "$ref": "#/components/schemas/ImportCorporateActionResponse"
+            },
+            "title": "Corporate Actions",
+            "type": "array"
+          },
+          "duplicates": {
+            "description": "Trades already imported (or repeated in the file), which are skipped.",
+            "items": {
+              "$ref": "#/components/schemas/ImportTradeResponse"
+            },
+            "title": "Duplicates",
+            "type": "array"
+          },
           "import_id": {
             "description": "Pass to commit; valid for 15 minutes.",
             "title": "Import Id",
             "type": "string"
           },
+          "instruments": {
+            "description": "The file's instruments and the symbols they map to.",
+            "items": {
+              "$ref": "#/components/schemas/ImportInstrumentResponse"
+            },
+            "title": "Instruments",
+            "type": "array"
+          },
           "invalid_rows": {
+            "description": "Rows that cannot be used, including a sell larger than the quantity held.",
             "items": {
               "$ref": "#/components/schemas/ImportInvalidRowResponse"
             },
             "title": "Invalid Rows",
             "type": "array"
+          },
+          "kind": {
+            "description": "`positions` for an average-price file, `trades` for trades.",
+            "title": "Kind",
+            "type": "string"
           },
           "positions": {
             "items": {
@@ -887,18 +1055,126 @@
             "title": "Positions",
             "type": "array"
           },
+          "skipped": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Rows that are not trades, counted by the action the file gives them.",
+            "title": "Skipped",
+            "type": "object"
+          },
           "source": {
+            "description": "How the file was read: `average_price` or `trades`.",
             "title": "Source",
             "type": "string"
+          },
+          "trades": {
+            "description": "Trades that would be added, in date order; empty for an average-price file.",
+            "items": {
+              "$ref": "#/components/schemas/ImportTradeResponse"
+            },
+            "title": "Trades",
+            "type": "array"
           }
         },
         "required": [
           "import_id",
           "source",
+          "kind",
           "positions",
-          "invalid_rows"
+          "trades",
+          "duplicates",
+          "invalid_rows",
+          "instruments",
+          "skipped",
+          "corporate_actions"
         ],
         "title": "ImportPreviewResponse",
+        "type": "object"
+      },
+      "ImportTradeResponse": {
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "fx_fee": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fx Fee"
+          },
+          "fx_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fx Rate"
+          },
+          "no_of_shares": {
+            "title": "No Of Shares",
+            "type": "number"
+          },
+          "price": {
+            "description": "Price in the instrument's currency.",
+            "title": "Price",
+            "type": "number"
+          },
+          "row_number": {
+            "title": "Row Number",
+            "type": "integer"
+          },
+          "sdrt": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdrt"
+          },
+          "side": {
+            "description": "`BUY` or `SELL`.",
+            "title": "Side",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "trade_date": {
+            "description": "YYYY-MM-DD.",
+            "title": "Trade Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row_number",
+          "trade_date",
+          "ticker",
+          "side",
+          "no_of_shares",
+          "price"
+        ],
+        "title": "ImportTradeResponse",
         "type": "object"
       },
       "IncomeTaxBandResponse": {
@@ -3716,6 +3992,85 @@
         "title": "ThreadsRequest",
         "type": "object"
       },
+      "TickerMappingResponse": {
+        "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "exchange": {
+            "title": "Exchange",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "isin": {
+            "description": "Empty when the file gave none.",
+            "examples": [
+              "IE00B3XXRP09"
+            ],
+            "title": "Isin",
+            "type": "string"
+          },
+          "source": {
+            "description": "The kind of file it was made for: `trading212` or `generic`.",
+            "title": "Source",
+            "type": "string"
+          },
+          "source_ticker": {
+            "description": "The ticker as the file gives it.",
+            "examples": [
+              "VUSA"
+            ],
+            "title": "Source Ticker",
+            "type": "string"
+          },
+          "symbol": {
+            "description": "The market symbol it maps to.",
+            "examples": [
+              "VUSA.L"
+            ],
+            "title": "Symbol",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "source_ticker",
+          "isin",
+          "symbol",
+          "exchange",
+          "currency",
+          "updated_at"
+        ],
+        "title": "TickerMappingResponse",
+        "type": "object"
+      },
+      "TickerMappingUpdate": {
+        "properties": {
+          "symbol": {
+            "description": "The market symbol to use.",
+            "examples": [
+              "VUSA.L"
+            ],
+            "maxLength": 20,
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "title": "TickerMappingUpdate",
+        "type": "object"
+      },
       "TickerRequestResponse": {
         "properties": {
           "url": {
@@ -4900,7 +5255,7 @@
     },
     "/api/v1/users/{user_id}/accounts/{account_id}/imports": {
       "post": {
-        "description": "Read a file and return the positions it would write. Nothing is saved until commit.",
+        "description": "Read a file and return what it would write. Nothing is saved until commit.\n\nEach ticker in the file is mapped to a market symbol: one you saved earlier, else one found by\nthe ISIN, else a guess from the currency. `instruments` lists them with where each came from,\nso a wrong or missing one can be corrected at commit. Rows that are not trades are counted in\n`skipped`, and a split or similar on an imported instrument is in `corporate_actions`.\n\nA trades file is replayed by date: the positions are what the trades leave, `duplicates` are\ntrades already imported, and a sell larger than the quantity held on its date is listed in\n`invalid_rows`.",
         "operationId": "preview_import_api_v1_users__user_id__accounts__account_id__imports_post",
         "parameters": [
           {
@@ -4927,6 +5282,17 @@
               "minimum": -9223372036854775808,
               "title": "Account Id",
               "type": "integer"
+            }
+          },
+          {
+            "description": "The market data provider the signed-in user chose.",
+            "in": "header",
+            "name": "x-market-provider",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Provider",
+              "default": "yahoo_finance",
+              "description": "The market data provider the signed-in user chose."
             }
           }
         ],
@@ -5638,7 +6004,7 @@
     },
     "/api/v1/users/{user_id}/imports/{import_id}/commit": {
       "post": {
-        "description": "Write a previewed import: every ticker in the file, or only the chosen ones.",
+        "description": "Write a previewed import: every instrument that has a symbol, or only the chosen ones.\n\n`mappings` sets the symbol of an instrument the preview could not match, or replaces one it\nsuggested. An instrument still without a symbol is left out and listed in `unresolved`. The\nsymbols used are remembered for the next import.\n\nA ticker the account does not hold yet is saved with its name, exchange, type and website from\nthe market provider, when it knows it.",
         "operationId": "commit_import_api_v1_users__user_id__imports__import_id__commit_post",
         "parameters": [
           {
@@ -5664,6 +6030,17 @@
               "maxLength": 64,
               "title": "Import Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "The market data provider the signed-in user chose.",
+            "in": "header",
+            "name": "x-market-provider",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Provider",
+              "default": "yahoo_finance",
+              "description": "The market data provider the signed-in user chose."
             }
           }
         ],
@@ -8714,6 +9091,193 @@
         "tags": [
           "v1",
           "users"
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}/ticker-mappings": {
+      "get": {
+        "description": "Return the symbols you chose for a broker's tickers, so the next import reuses them.",
+        "operationId": "list_mappings_api_v1_users__user_id__ticker_mappings_get",
+        "parameters": [
+          {
+            "description": "The user's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "The user's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only mappings whose ticker, ISIN or symbol has this.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "description": "Only mappings whose ticker, ISIN or symbol has this.",
+              "maxLength": 40,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TickerMappingResponse"
+                  },
+                  "title": "Response List Mappings Api V1 Users  User Id  Ticker Mappings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List ticker mappings",
+        "tags": [
+          "v1",
+          "ticker-mappings"
+        ]
+      }
+    },
+    "/api/v1/users/{user_id}/ticker-mappings/{mapping_id}": {
+      "delete": {
+        "description": "Forget the mapping. Holdings already imported are not changed.",
+        "operationId": "delete_mapping_api_v1_users__user_id__ticker_mappings__mapping_id__delete",
+        "parameters": [
+          {
+            "description": "The user's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "The user's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The ticker mapping's id.",
+            "in": "path",
+            "name": "mapping_id",
+            "required": true,
+            "schema": {
+              "description": "The ticker mapping's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Mapping Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such mapping."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete a ticker mapping",
+        "tags": [
+          "v1",
+          "ticker-mappings"
+        ]
+      },
+      "put": {
+        "description": "Point the broker's ticker at another symbol. Holdings already imported are not changed.",
+        "operationId": "update_mapping_api_v1_users__user_id__ticker_mappings__mapping_id__put",
+        "parameters": [
+          {
+            "description": "The user's id.",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "The user's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "User Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The ticker mapping's id.",
+            "in": "path",
+            "name": "mapping_id",
+            "required": true,
+            "schema": {
+              "description": "The ticker mapping's id.",
+              "maximum": 9223372036854775807,
+              "minimum": -9223372036854775808,
+              "title": "Mapping Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TickerMappingUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TickerMappingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such mapping."
+          },
+          "422": {
+            "description": "Invalid symbol."
+          }
+        },
+        "summary": "Change a ticker mapping",
+        "tags": [
+          "v1",
+          "ticker-mappings"
         ]
       }
     },

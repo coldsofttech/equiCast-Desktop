@@ -6,6 +6,9 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- Choosing the file type (auto-detect, generic or Trading 212) from a search-style popup when importing, on an account and in Settings.
+- Importing a Trading 212 export: the review shows the market symbol matched to each ticker, lets you correct or find one, lists the rows that are not trades and warns about splits and similar.
+- A **Ticker mappings** card in Settings to search, change and delete the symbols equiCast remembers for a broker's tickers.
 - Importing a CSV of dated buys and sells, with the trades to add and the ones already imported shown in the review with each holding's icon, name and type.
 - An import wizard for holdings, opened from an account's Holdings section or from Settings, with a downloadable CSV template.
 - The equiCast desktop app: a native Windows window for the tool, with a `--no-window` mode that only serves the app so a browser can be used.

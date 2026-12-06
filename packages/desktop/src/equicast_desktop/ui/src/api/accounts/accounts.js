@@ -136,14 +136,18 @@ export const previewImport = (userId, accountId, file) =>
   });
 
 /**
- * Write a previewed import: every ticker in the file, or only the chosen ones.
+ * Write a previewed import: every instrument with a symbol, or only the chosen ones.
+ *
+ * `mappings` sets the symbol of a ticker as the file gives it, ahead of the suggestion; the
+ * symbols used are remembered for the next import.
  *
  * @param {number} userId
  * @param {string} importId
  * @param {string[] | null} tickers
+ * @param {Record<string, string>} [mappings]
  */
-export const commitImport = (userId, importId, tickers) =>
+export const commitImport = (userId, importId, tickers, mappings = {}) =>
   request(`/users/${userId}/imports/${importId}/commit`, {
     method: 'POST',
-    body: JSON.stringify({ tickers }),
+    body: JSON.stringify({ tickers, mappings }),
   });

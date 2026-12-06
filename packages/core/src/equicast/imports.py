@@ -1,36 +1,44 @@
 """Importing positions from a file.
 
-The parsers are pure: they take a file-like object and return a ``ParseResult``, or raise
-``ImportParseError`` when the file itself is the wrong shape. A row that cannot be used is collected
-as an ``InvalidRow`` and never stops the rest of the file. ``plan_average_positions`` turns parsed
-rows into the positions an import would write, given what an account already holds, without
-touching storage.
+The readers live in ``equicast_integrations`` and are pure: they take a file-like object and return
+a ``ParseResult``, or raise ``ImportParseError`` when the file itself is the wrong shape. A row that
+cannot be used is collected as an ``InvalidRow`` and never stops the rest of the file.
+``plan_average_positions`` and ``plan_trades`` turn parsed rows into the positions an import would
+write, given what an account already holds, without touching storage.
 """
 
 from __future__ import annotations
 
-import csv
 import io
-from dataclasses import dataclass, field
-from datetime import date
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
-from math import isfinite
-from typing import IO, TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
+
+from equicast_integrations import (
+    PROVIDERS,
+    AveragePriceRow,
+    CorporateAction,
+    ImportParseError,
+    InvalidRow,
+    ParseResult,
+    TradeRow,
+    detect_provider,
+)
+from equicast_integrations.generic import parse_average_price_csv, parse_trades_csv
+from equicast_integrations.trading212 import parse_trading212
 
 from equicast.errors.base import ValidationError
+from equicast.ticker_mapping import NONE, SAVED, ImportInstrument
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
     from pathlib import Path
+    from typing import IO, Any
+
+    from equicast.ticker_mapping import Search
 
 #: Quantities are kept to the same 8 decimals as a quantity moved between a pie and its account.
 QUANTITY_DECIMALS = 8
-
-#: Broker spellings of a currency, written the way the market provider spells it.
-_CURRENCY_ALIASES = {"GBX": "GBp"}
-
-_AVERAGE_REQUIRED = ("ticker", "no_of_shares", "average_price")
-_TRADES_REQUIRED = ("date", "ticker", "type", "no_of_shares", "price_native")
 
 #: The date a holding's opening balance is given, so it sorts before every real trade.
 OPENING_DATE = "0001-01-01"
@@ -42,41 +50,34 @@ MAX_ROWS = 5000
 #: Seconds a preview can be committed for.
 PREVIEW_SECONDS = 15 * 60
 
+#: Where a symbol the user typed came from, in ``ImportInstrument.match``.
+MANUAL = "manual"
 
-class ImportParseError(ValidationError):
-    """The file cannot be read as this kind of import, for example a required column is missing."""
-
-
-@dataclass(frozen=True)
-class AveragePriceRow:
-    """One position from an average-price file: how many shares, at what average price."""
-
-    row_number: int
-    ticker: str
-    no_of_shares: float
-    average_price: float
-    currency: str | None
-
-
-@dataclass(frozen=True)
-class TradeRow:
-    """One dated BUY or SELL from a trades file.
-
-    ``dedup_key`` is the file's ``external_id`` or, without one, a hash of the trade itself, so the
-    same trade in two overlapping files is only counted once.
-    """
-
-    row_number: int
-    trade_date: str
-    ticker: str
-    side: str
-    no_of_shares: float
-    price: float
-    currency: str | None
-    fx_rate: float | None
-    sdrt: float | None
-    fx_fee: float | None
-    dedup_key: str
+__all__ = [
+    "MANUAL",
+    "MAX_FILE_BYTES",
+    "MAX_ROWS",
+    "PRESETS",
+    "AveragePriceRow",
+    "CorporateAction",
+    "ImportInstrument",
+    "ImportParseError",
+    "ImportPreview",
+    "ImportResult",
+    "ImportStore",
+    "InvalidRow",
+    "LedgerEntry",
+    "ParseResult",
+    "PlannedPosition",
+    "TradePlan",
+    "TradeRow",
+    "detect_source",
+    "parse_average_price_csv",
+    "parse_trades_csv",
+    "parse_trading212",
+    "plan_average_positions",
+    "plan_trades",
+]
 
 
 @dataclass(frozen=True)
@@ -87,23 +88,6 @@ class LedgerEntry:
     side: str
     quantity: float
     price: float
-
-
-@dataclass(frozen=True)
-class InvalidRow:
-    """A row that could not be used, and why."""
-
-    row_number: int
-    ticker: str | None
-    reason: str
-
-
-@dataclass(frozen=True)
-class ParseResult:
-    """The rows read from a file, and the rows that were left out."""
-
-    rows: Sequence[AveragePriceRow | TradeRow]
-    invalid_rows: list[InvalidRow]
 
 
 @dataclass(frozen=True)
@@ -121,170 +105,9 @@ class PlannedPosition:
     existing: bool
 
 
-def _read(file: IO[Any]) -> csv.DictReader[str]:
-    content = file.read()
-    if isinstance(content, bytes):
-        try:
-            content = content.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            raise ImportParseError("the file is not UTF-8 text") from None
-    return csv.DictReader(io.StringIO(content))
-
-
-def _normalise_header(reader: csv.DictReader[str]) -> None:
-    """Match column names case-insensitively and ignore spaces around them."""
-    if reader.fieldnames is not None:
-        reader.fieldnames = [name.strip().lower() for name in reader.fieldnames]
-
-
-def _clean(value: str | None) -> str | None:
-    value = (value or "").strip()
-    return value or None
-
-
-def _positive(value: str | None, field: str) -> float:
-    text = _clean(value)
-    if text is None:
-        raise ValueError(f"{field} is missing")
-    try:
-        number = float(text.replace(",", ""))
-    except ValueError:
-        raise ValueError(f"{field} {text!r} is not a number") from None
-    if not isfinite(number) or number <= 0:
-        raise ValueError(f"{field} must be above 0, got {text!r}")
-    return number
-
-
-def parse_average_price_csv(file: IO[Any]) -> ParseResult:
-    """Read ``ticker, no_of_shares, average_price`` rows, with an optional ``currency``.
-
-    Raises:
-        ImportParseError: If the file is not UTF-8 or a required column is missing.
-    """
-    reader = _read(file)
-    _normalise_header(reader)
-    present = set(reader.fieldnames or [])
-    missing = [column for column in _AVERAGE_REQUIRED if column not in present]
-    if missing:
-        raise ImportParseError(f"missing required column(s): {', '.join(missing)}")
-
-    rows: list[AveragePriceRow] = []
-    invalid: list[InvalidRow] = []
-    for number, row in enumerate(reader, start=2):  # the header is row 1
-        if not any(_clean(value) for value in row.values() if isinstance(value, str)):
-            continue
-        ticker = _clean(row.get("ticker"))
-        try:
-            if ticker is None:
-                raise ValueError("ticker is missing")
-            currency = _clean(row.get("currency"))
-            rows.append(
-                AveragePriceRow(
-                    row_number=number,
-                    ticker=ticker,
-                    no_of_shares=_positive(row.get("no_of_shares"), "no_of_shares"),
-                    average_price=_positive(row.get("average_price"), "average_price"),
-                    currency=_CURRENCY_ALIASES.get(currency, currency) if currency else None,
-                )
-            )
-        except ValueError as error:
-            invalid.append(InvalidRow(number, ticker, str(error)))
-    return ParseResult(rows, invalid)
-
-
-def _optional_number(value: str | None, field: str) -> float | None:
-    text = _clean(value)
-    if text is None:
-        return None
-    try:
-        number = float(text.replace(",", ""))
-    except ValueError:
-        raise ValueError(f"{field} {text!r} is not a number") from None
-    if not isfinite(number) or number < 0:
-        raise ValueError(f"{field} must be 0 or more, got {text!r}")
-    return number
-
-
-def _dedup_key(
-    external_id: str | None, trade_date: str, ticker: str, side: str, shares: float, price: float
-) -> str:
-    if external_id:
-        return f"id:{external_id}"
-    import hashlib
-
-    text = f"{trade_date}|{ticker.upper()}|{side}|{shares!r}|{price!r}"
-    return "hash:" + hashlib.sha256(text.encode()).hexdigest()[:24]
-
-
-def parse_trades_csv(file: IO[Any]) -> ParseResult:
-    """Read dated trades: ``date, ticker, type, no_of_shares, price_native``.
-
-    ``currency``, ``fx_rate`` (the rate from the instrument's currency to your default currency),
-    ``sdrt``, ``fx_fee`` and ``external_id`` are optional, and ``isin`` is accepted and ignored.
-
-    Raises:
-        ImportParseError: If the file is not UTF-8 or a required column is missing.
-    """
-    reader = _read(file)
-    _normalise_header(reader)
-    present = set(reader.fieldnames or [])
-    missing = [column for column in _TRADES_REQUIRED if column not in present]
-    if missing:
-        raise ImportParseError(f"missing required column(s): {', '.join(missing)}")
-
-    rows: list[TradeRow] = []
-    invalid: list[InvalidRow] = []
-    for number, row in enumerate(reader, start=2):  # the header is row 1
-        if not any(_clean(value) for value in row.values() if isinstance(value, str)):
-            continue
-        ticker = _clean(row.get("ticker"))
-        try:
-            if ticker is None:
-                raise ValueError("ticker is missing")
-            raw_date = _clean(row.get("date"))
-            try:
-                trade_date = date.fromisoformat(raw_date or "").isoformat()
-            except ValueError:
-                raise ValueError(f"date {raw_date!r} is not YYYY-MM-DD") from None
-            side = (_clean(row.get("type")) or "").upper()
-            if side not in ("BUY", "SELL"):
-                raise ValueError(f"type must be BUY or SELL, got {row.get('type')!r}")
-            shares = _positive(row.get("no_of_shares"), "no_of_shares")
-            price = _positive(row.get("price_native"), "price_native")
-            fx_rate = _optional_number(row.get("fx_rate"), "fx_rate")
-            if fx_rate == 0:
-                raise ValueError("fx_rate must be above 0")
-            currency = _clean(row.get("currency"))
-            rows.append(
-                TradeRow(
-                    row_number=number,
-                    trade_date=trade_date,
-                    ticker=ticker,
-                    side=side,
-                    no_of_shares=shares,
-                    price=price,
-                    currency=_CURRENCY_ALIASES.get(currency, currency) if currency else None,
-                    fx_rate=fx_rate,
-                    sdrt=_optional_number(row.get("sdrt"), "sdrt"),
-                    fx_fee=_optional_number(row.get("fx_fee"), "fx_fee"),
-                    dedup_key=_dedup_key(
-                        _clean(row.get("external_id")), trade_date, ticker, side, shares, price
-                    ),
-                )
-            )
-        except ValueError as error:
-            invalid.append(InvalidRow(number, ticker, str(error)))
-    return ParseResult(rows, invalid)
-
-
 def detect_source(content: bytes) -> str:
-    """Return ``"trades"`` when the header has the trade columns, else ``"average_price"``."""
-    try:
-        header = content.decode("utf-8-sig").splitlines()[0]
-    except UnicodeDecodeError, IndexError:
-        return "average_price"
-    columns = {name.strip().lower() for name in header.split(",")}
-    return "trades" if {"date", "type"} <= columns else "average_price"
+    """Return the name of the reader that fits the file's header."""
+    return detect_provider(content)
 
 
 def _combine(
@@ -439,11 +262,23 @@ def plan_trades(
     return TradePlan(kept, duplicates, rejected, positions, openings)
 
 
-#: Import sources, by name. A new kind of file is one more entry.
+#: The reader of each import source, by name, for callers that parse a file directly.
 PRESETS: dict[str, Callable[[IO[Any]], ParseResult]] = {
-    "average_price": parse_average_price_csv,
-    "trades": parse_trades_csv,
+    name: provider.parse for name, provider in PROVIDERS.items()
 }
+
+
+def _mapping_source(source: str) -> str:
+    """Return the name saved mappings are filed under: a broker's own, or ``generic``."""
+    return source if source == "trading212" else "generic"
+
+
+def _key(ticker: str, isin: str | None) -> tuple[str, str]:
+    return ticker.strip().upper(), (isin or "").strip().upper()
+
+
+def _isin(row: AveragePriceRow | TradeRow) -> str | None:
+    return row.isin if isinstance(row, TradeRow) else None
 
 
 @dataclass(frozen=True)
@@ -452,7 +287,9 @@ class ImportPreview:
 
     ``kind`` is ``"positions"`` for an average-price file and ``"trades"`` for a trades file; for
     trades, ``trades`` and ``duplicates`` list what would be added and what is already recorded,
-    and a sell that cannot be covered is in ``invalid_rows``.
+    and a sell that cannot be covered is in ``invalid_rows``. ``instruments`` are the file's
+    tickers and the symbols they map to, ``skipped`` counts the rows that are not trades by their
+    action, and ``corporate_actions`` are splits and the like on an instrument being imported.
     """
 
     import_id: str
@@ -463,16 +300,23 @@ class ImportPreview:
     kind: str = "positions"
     trades: list[TradeRow] = field(default_factory=list)
     duplicates: list[TradeRow] = field(default_factory=list)
+    instruments: list[ImportInstrument] = field(default_factory=list)
+    skipped: dict[str, int] = field(default_factory=dict)
+    corporate_actions: list[CorporateAction] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
 class ImportResult:
-    """What a commit wrote: the positions set, and for trades the entries added or left out."""
+    """What a commit wrote: the positions set, and for trades the entries added or left out.
+
+    ``unresolved`` are the broker tickers that had no symbol, so they were not imported.
+    """
 
     positions: list[PlannedPosition]
     trades_added: int = 0
     duplicates_skipped: int = 0
     rejected: list[InvalidRow] = field(default_factory=list)
+    unresolved: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -483,7 +327,22 @@ class _Pending:
     file_hash: str
     row_count: int
     rows: Sequence[AveragePriceRow | TradeRow]
+    instruments: list[ImportInstrument]
     expires: float
+
+
+def _with_symbols(
+    rows: Iterable[AveragePriceRow | TradeRow], instruments: Iterable[ImportInstrument]
+) -> list[AveragePriceRow | TradeRow]:
+    """Return the rows under their symbols; a row whose instrument has none is left out."""
+    symbols = {_key(i.source_ticker, i.isin): i.symbol for i in instruments}
+    mapped: list[AveragePriceRow | TradeRow] = []
+    for row in rows:
+        symbol = symbols.get(_key(row.ticker, _isin(row)))
+        if not symbol:
+            continue
+        mapped.append(row if symbol.upper() == row.ticker.upper() else replace(row, ticker=symbol))
+    return mapped
 
 
 class ImportStore:
@@ -497,18 +356,29 @@ class ImportStore:
             ImportRepository,
             UserRepository,
         )
+        from equicast.ticker_mapping import TickerMapper
 
         database = Database(path)
         self._accounts = AccountRepository(database)
         self._holdings = HoldingRepository(database)
         self._imports = ImportRepository(database)
         self._users = UserRepository(database)
+        self._mapper = TickerMapper(path)
         self._pending: dict[str, _Pending] = {}
 
-    def preview(self, user_id: int, account_id: int, source: str, content: bytes) -> ImportPreview:
+    def preview(
+        self,
+        user_id: int,
+        account_id: int,
+        source: str,
+        content: bytes,
+        search: Search | None = None,
+    ) -> ImportPreview:
         """Read a file and work out what it would write, without writing it.
 
-        ``source`` may be ``"auto"``, which picks ``trades`` or ``average_price`` from the header.
+        ``source`` may be ``"auto"``, which picks the reader from the header. ``search`` looks an
+        ISIN up in the market, to suggest a symbol for a broker's ticker; a failed lookup leaves
+        the instrument without one rather than failing the preview.
 
         Raises:
             ValidationError: If the source is unknown or the file is too large, too long or
@@ -525,8 +395,8 @@ class ImportStore:
 
         if source == "auto":
             source = detect_source(content)
-        parser = PRESETS.get(source)
-        if parser is None:
+        provider = PROVIDERS.get(source)
+        if provider is None:
             raise ValidationError(f"unknown import source {source!r}")
         if len(content) > MAX_FILE_BYTES:
             raise ValidationError(f"the file must be at most {MAX_FILE_BYTES // 1024 // 1024} MB")
@@ -536,7 +406,7 @@ class ImportStore:
         if self._imports.has_batch(account_id, source, file_hash):
             raise DuplicateImportError("this file was already imported into this account")
 
-        result = parser(io.BytesIO(content))
+        result = provider.parse(io.BytesIO(content))
         if len(result.rows) + len(result.invalid_rows) > MAX_ROWS:
             raise ValidationError(f"the file must have at most {MAX_ROWS} rows")
         rows: list[AveragePriceRow | TradeRow] = []
@@ -550,14 +420,25 @@ class ImportStore:
             else:
                 rows.append(row)
 
+        instruments = self._resolve(user_id, source, rows, search)
+        mapped = _with_symbols(rows, instruments)
         now = time.monotonic()
         self._pending = {key: p for key, p in self._pending.items() if p.expires > now}
         import_id = uuid.uuid4().hex
         self._pending[import_id] = _Pending(
-            user_id, account_id, source, file_hash, len(rows), rows, now + PREVIEW_SECONDS
+            user_id,
+            account_id,
+            source,
+            file_hash,
+            len(rows),
+            rows,
+            instruments,
+            now + PREVIEW_SECONDS,
         )
-        if source == "trades":
-            plan = self._plan_trades(user_id, account_id, rows)
+        in_file = {row.ticker.upper() for row in rows}
+        warnings = [a for a in result.corporate_actions if a.ticker.upper() in in_file]
+        if provider.kind == "trades":
+            plan = self._plan_trades(user_id, account_id, mapped)
             invalid += plan.rejected
             invalid.sort(key=lambda row: row.row_number)
             return ImportPreview(
@@ -569,6 +450,9 @@ class ImportStore:
                 "trades",
                 plan.trades,
                 plan.duplicates,
+                instruments,
+                result.skipped,
+                warnings,
             )
         invalid.sort(key=lambda row: row.row_number)
         return ImportPreview(
@@ -576,10 +460,13 @@ class ImportStore:
             account_id,
             source,
             plan_average_positions(
-                [row for row in rows if isinstance(row, AveragePriceRow)],
+                [row for row in mapped if isinstance(row, AveragePriceRow)],
                 self._held(account_id),
             ),
             invalid,
+            instruments=instruments,
+            skipped=result.skipped,
+            corporate_actions=warnings,
         )
 
     def commit(
@@ -588,8 +475,15 @@ class ImportStore:
         import_id: str,
         tickers: Iterable[str] | None = None,
         describe: Callable[[str], tuple[str, str, str, str] | None] | None = None,
+        mappings: Mapping[str, str] | None = None,
     ) -> ImportResult:
         """Write a previewed import, all of it or only the chosen tickers, and return what was set.
+
+        ``tickers`` are symbols, as the preview lists them after mapping. ``mappings`` points a
+        broker's ticker at another symbol, ahead of the suggestion. An instrument with no symbol is
+        left out and reported as ``unresolved``. The symbol of each imported instrument is
+        remembered, if it was a suggestion or was chosen by hand, so the next import resolves it
+        without asking.
 
         ``describe`` returns a ticker's ``(name, exchange, instrument_type, website)``; it is asked
         only for tickers the account does not hold yet, and a ticker it fails on or does not know is
@@ -600,7 +494,7 @@ class ImportStore:
 
         Raises:
             UnknownImportError: If the preview does not exist, has expired or is another user's.
-            ValidationError: If a chosen ticker is not in the file.
+            ValidationError: If a chosen ticker is not in the file, or a symbol is invalid.
             DuplicateImportError: If the file was already imported into the account.
         """
         import time
@@ -614,16 +508,18 @@ class ImportStore:
         if pending is None or pending.user_id != user_id:
             raise UnknownImportError("import not found or expired")
 
-        rows = pending.rows
+        instruments = self._override(pending.instruments, mappings or {})
+        rows = _with_symbols(pending.rows, instruments)
         if tickers is not None:
             chosen = {ticker.strip().upper() for ticker in tickers}
             unknown = chosen - {row.ticker.upper() for row in rows}
             if unknown:
                 raise ValidationError(f"not in the file: {', '.join(sorted(unknown))}")
             rows = [row for row in rows if row.ticker.upper() in chosen]
+            instruments = [i for i in instruments if i.symbol and i.symbol.upper() in chosen]
 
         trade_plan: TradePlan | None = None
-        if pending.source == "trades":
+        if PROVIDERS[pending.source].kind == "trades":
             trade_plan = self._plan_trades(user_id, pending.account_id, rows)
             planned = trade_plan.positions
         else:
@@ -652,14 +548,75 @@ class ImportStore:
             trade_plan,
         )
         del self._pending[import_id]
+        unresolved = [i.source_ticker for i in instruments if not i.symbol]
+        self._remember(user_id, pending.source, instruments)
         if trade_plan is None:
-            return ImportResult(planned)
+            return ImportResult(planned, unresolved=unresolved)
         return ImportResult(
             planned,
             len(trade_plan.trades),
             len(trade_plan.duplicates),
             trade_plan.rejected,
+            unresolved,
         )
+
+    def _resolve(
+        self,
+        user_id: int,
+        source: str,
+        rows: Sequence[AveragePriceRow | TradeRow],
+        search: Search | None,
+    ) -> list[ImportInstrument]:
+        found = self._mapper.resolve(
+            user_id,
+            _mapping_source(source),
+            [(row.ticker, _isin(row), row.currency) for row in rows],
+            search,
+            suggest=source == "trading212",
+        )
+        counts: dict[tuple[str, str], int] = {}
+        for row in rows:
+            key = _key(row.ticker, _isin(row))
+            counts[key] = counts.get(key, 0) + 1
+        return [replace(i, rows=counts.get(_key(i.source_ticker, i.isin), 0)) for i in found]
+
+    def _override(
+        self, instruments: list[ImportInstrument], mappings: Mapping[str, str]
+    ) -> list[ImportInstrument]:
+        """Apply symbols the user chose, by broker ticker, over the suggestions."""
+        from equicast.holdings import _validate
+
+        wanted = {ticker.strip().upper(): symbol for ticker, symbol in mappings.items()}
+        unknown = wanted.keys() - {i.source_ticker.upper() for i in instruments}
+        if unknown:
+            raise ValidationError(f"not in the file: {', '.join(sorted(unknown))}")
+        result: list[ImportInstrument] = []
+        for instrument in instruments:
+            symbol = wanted.get(instrument.source_ticker.upper())
+            if symbol is None:
+                result.append(instrument)
+                continue
+            symbol = _validate(symbol, (), 0, 0)
+            if symbol == (instrument.symbol or "").upper():
+                result.append(instrument)
+            else:
+                result.append(replace(instrument, symbol=symbol, match=MANUAL))
+        return result
+
+    def _remember(self, user_id: int, source: str, instruments: Iterable[ImportInstrument]) -> None:
+        """Save the symbols that were suggested or typed; a saved one is already remembered.
+
+        A generic file's tickers are symbols already, so only one the user changed is saved.
+        """
+        keep = [
+            i
+            for i in instruments
+            if i.symbol
+            and i.match not in (SAVED, NONE)
+            and (source == "trading212" or i.match == MANUAL)
+        ]
+        if keep:
+            self._mapper.save(user_id, _mapping_source(source), keep)
 
     def _plan_trades(
         self, user_id: int, account_id: int, rows: Sequence[AveragePriceRow | TradeRow]

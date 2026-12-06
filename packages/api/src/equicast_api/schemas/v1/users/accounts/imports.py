@@ -11,7 +11,8 @@ class ImportPreviewRequest(BaseModel):
         max_length=40,
         description=(
             "How to read the file: `average_price` is a CSV of ticker, shares and price, `trades` "
-            "is a CSV of dated BUY and SELL rows, and `auto` picks one from the header."
+            "is a CSV of dated BUY and SELL rows, `trading212` is the Trading 212 History export, "
+            "and `auto` picks one from the header."
         ),
         examples=["auto"],
     )
@@ -26,7 +27,21 @@ class ImportCommit(BaseModel):
     tickers: list[Annotated[str, Field(max_length=20)]] | None = Field(
         default=None,
         max_length=5000,
-        description="The tickers to import; leave out to import every ticker in the file.",
+        description=(
+            "The symbols to import, as the preview lists them after mapping; leave out to import "
+            "every one that has a symbol."
+        ),
+    )
+    mappings: dict[Annotated[str, Field(max_length=40)], Annotated[str, Field(max_length=20)]] = (
+        Field(
+            default_factory=dict,
+            max_length=5000,
+            description=(
+                "Symbols chosen in review, by the ticker as the file gives it. They replace the "
+                "suggestion and are remembered for the next import."
+            ),
+            examples=[{"VUSA": "VUSA.L"}],
+        )
     )
 
 
@@ -58,6 +73,28 @@ class ImportTradeResponse(BaseModel):
     fx_fee: float | None = None
 
 
+class ImportInstrumentResponse(BaseModel):
+    source_ticker: str = Field(description="The ticker as the file gives it.")
+    isin: str | None = None
+    currency: str | None = None
+    symbol: str | None = Field(
+        default=None, description="The market symbol it maps to; null when nothing matched."
+    )
+    match: str = Field(
+        description="Where the symbol came from: `saved`, `isin`, `ticker`, `manual` or `none`."
+    )
+    candidates: list[str] = Field(
+        default_factory=list, description="Other symbols an ISIN lookup found, best first."
+    )
+    rows: int = Field(description="Rows of the file for this instrument.")
+
+
+class ImportCorporateActionResponse(BaseModel):
+    row_number: int
+    ticker: str
+    action: str = Field(description="For example `Stock split open`; it is not applied.")
+
+
 class ImportPreviewResponse(BaseModel):
     import_id: str = Field(description="Pass to commit; valid for 15 minutes.")
     source: str = Field(description="How the file was read: `average_price` or `trades`.")
@@ -72,6 +109,15 @@ class ImportPreviewResponse(BaseModel):
     invalid_rows: list[ImportInvalidRowResponse] = Field(
         description="Rows that cannot be used, including a sell larger than the quantity held."
     )
+    instruments: list[ImportInstrumentResponse] = Field(
+        description="The file's instruments and the symbols they map to."
+    )
+    skipped: dict[str, int] = Field(
+        description="Rows that are not trades, counted by the action the file gives them."
+    )
+    corporate_actions: list[ImportCorporateActionResponse] = Field(
+        description="Splits and the like on an imported instrument, which change a share count."
+    )
 
 
 class ImportCommitResponse(BaseModel):
@@ -82,4 +128,7 @@ class ImportCommitResponse(BaseModel):
     duplicates_skipped: int = Field(default=0, description="Trades already imported, left out.")
     rejected: list[ImportInvalidRowResponse] = Field(
         default_factory=list, description="Sells left out because they exceeded the quantity held."
+    )
+    unresolved: list[str] = Field(
+        default_factory=list, description="Tickers with no symbol, which were not imported."
     )

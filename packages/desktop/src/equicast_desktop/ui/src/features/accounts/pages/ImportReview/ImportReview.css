@@ -39,6 +39,22 @@
   white-space: normal;
 }
 
+/* Symbol, Find and the match picker sit on one line instead of stacking. */
+.import-symbol {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.import-symbol .login-field {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.import-symbol .profile-button {
+  flex: none;
+}
+
 .import-accordion {
   margin-bottom: 1rem;
 }
