@@ -51,6 +51,113 @@ class ImportRepository:
                 )
             }
 
+    def runs(
+        self,
+        user_id: int,
+        sort: str = "created_at",
+        descending: bool = True,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[dict[str, object]], int]:
+        """Return a page of the user's import runs, and how many there are in all.
+
+        ``sort`` is a column of the run: ``created_at``, ``account_id``, ``holdings_count``,
+        ``trades_count`` or ``total_value``; the newest run breaks a tie.
+        """
+        from sqlalchemy import func, select
+
+        from equicast.db.models import ImportRunTable
+
+        columns = {
+            "created_at": ImportRunTable.created_at,
+            "account_id": ImportRunTable.account_id,
+            "holdings_count": ImportRunTable.holdings_count,
+            "trades_count": ImportRunTable.trades_count,
+            "total_value": ImportRunTable.total_value,
+        }
+        column = columns.get(sort, ImportRunTable.created_at)
+        mine = ImportRunTable.user_id == user_id
+        with self._database.session() as session:
+            total = session.scalar(select(func.count()).select_from(ImportRunTable).where(mine))
+            rows = session.scalars(
+                select(ImportRunTable)
+                .where(mine)
+                .order_by(column.desc() if descending else column.asc(), ImportRunTable.id.desc())
+                .limit(limit)
+                .offset(offset)
+            ).all()
+            return [
+                {
+                    "id": r.id,
+                    "account_id": r.account_id,
+                    "source": r.source,
+                    "created_at": r.created_at,
+                    "holdings_count": r.holdings_count,
+                    "trades_count": r.trades_count,
+                    "total_value": r.total_value,
+                }
+                for r in rows
+            ], total or 0
+
+    def run_holdings(self, user_id: int, run_id: int) -> list[dict[str, object]] | None:
+        """Return the holdings a run left, or ``None`` if the user has no such run."""
+        from sqlalchemy import select
+
+        from equicast.db.models import ImportRunHoldingTable, ImportRunTable
+
+        with self._database.session() as session:
+            owned = session.scalar(
+                select(ImportRunTable.id).where(
+                    ImportRunTable.id == run_id, ImportRunTable.user_id == user_id
+                )
+            )
+            if owned is None:
+                return None
+            return [
+                {"ticker": h.ticker, "quantity": h.quantity, "average_price": h.average_price}
+                for h in session.scalars(
+                    select(ImportRunHoldingTable)
+                    .where(ImportRunHoldingTable.run_id == run_id)
+                    .order_by(ImportRunHoldingTable.ticker)
+                )
+            ]
+
+    def run_trades(self, user_id: int, run_id: int) -> list[dict[str, object]] | None:
+        """Return the trades a run added, oldest first, or ``None`` if the user has no such run."""
+        from sqlalchemy import select
+
+        from equicast.db.models import ImportRunTable, TransactionTable
+
+        with self._database.session() as session:
+            owned = session.scalar(
+                select(ImportRunTable.id).where(
+                    ImportRunTable.id == run_id, ImportRunTable.user_id == user_id
+                )
+            )
+            if owned is None:
+                return None
+            return [
+                {
+                    "ticker": t.ticker,
+                    "trade_date": t.trade_date,
+                    "side": t.side,
+                    "quantity": t.quantity,
+                    "price": t.price,
+                    "currency": t.currency,
+                    "fx_rate": t.fx_rate,
+                    "fx_rate_date": t.fx_rate_date,
+                    "sdrt": t.sdrt,
+                    "fx_fee": t.fx_fee,
+                    "cost_price": t.cost_price,
+                    "pie_id": t.pie_id,
+                }
+                for t in session.scalars(
+                    select(TransactionTable)
+                    .where(TransactionTable.run_id == run_id)
+                    .order_by(TransactionTable.trade_date, TransactionTable.id)
+                )
+            ]
+
     def ledger(self, account_id: int, pie_id: int = 0) -> dict[str, list[LedgerEntry]]:
         """Return the trades recorded for the account (or one of its pies), by upper-case ticker."""
         from sqlalchemy import select
@@ -140,6 +247,8 @@ class ImportRepository:
             HoldingTable,
             ImportBatchTable,
             ImportBatchTickerTable,
+            ImportRunHoldingTable,
+            ImportRunTable,
             PieHoldingTable,
             TransactionTable,
         )
@@ -150,6 +259,7 @@ class ImportRepository:
         imported_on = (
             datetime.now(UTC).date().isoformat() if PROVIDERS[source].kind != "trades" else ""
         )
+        positions = list(positions)
         with self._database.session() as session:
             for ticker, quantity, average_price in positions:
                 holding = session.scalar(
@@ -207,6 +317,33 @@ class ImportRepository:
                 session.flush()
             except IntegrityError:
                 raise DuplicateImportError("this file was already imported") from None
+            plans = dict(pie_trades or {})
+            if trades is not None:
+                plans[0] = trades
+            planned_trades = [trade for plan in plans.values() for trade in plan.trades]
+            run = ImportRunTable(
+                user_id=user_id,
+                account_id=account_id,
+                batch_id=batch.id,
+                source=source,
+                created_at=datetime.now(UTC).isoformat(),
+                holdings_count=len(positions),
+                trades_count=len(planned_trades),
+                total_value=round(
+                    sum(t.no_of_shares * cost_price(t) for t in planned_trades)
+                    if planned_trades
+                    else sum(quantity * price for _, quantity, price in positions),
+                    2,
+                ),
+            )
+            session.add(run)
+            session.flush()
+            for ticker, quantity, average_price in positions:
+                session.add(
+                    ImportRunHoldingTable(
+                        run_id=run.id, ticker=ticker, quantity=quantity, average_price=average_price
+                    )
+                )
             for pie_id, symbol, quantity, average_price in pie_positions:
                 in_pie = session.scalar(
                     select(PieHoldingTable).where(
@@ -226,9 +363,6 @@ class ImportRepository:
                 else:
                     in_pie.quantity = quantity
                     in_pie.average_price = average_price
-            plans = dict(pie_trades or {})
-            if trades is not None:
-                plans[0] = trades
             for pie_id, plan in plans.items():
                 prefix = _pie_prefix(pie_id)
                 for ticker, quantity, average_price in plan.openings:
@@ -253,6 +387,7 @@ class ImportRepository:
                             user_id=user_id,
                             account_id=account_id,
                             batch_id=batch.id,
+                            run_id=run.id,
                             pie_id=pie_id,
                             ticker=trade.ticker.upper(),
                             trade_date=trade.trade_date,

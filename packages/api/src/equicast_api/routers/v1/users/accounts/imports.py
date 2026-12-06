@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 from equicast import ImportStore
 from equicast.imports import cost_price
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 
 from equicast_api.routers.v1.ids import AccountId, UserId
 from equicast_api.routers.v1.market.common import Market
@@ -22,6 +22,10 @@ from equicast_api.schemas.v1 import (
     ImportPreviewRequest,
     ImportPreviewResponse,
     ImportRemap,
+    ImportRunHoldingResponse,
+    ImportRunPage,
+    ImportRunResponse,
+    ImportRunTradeResponse,
     ImportTradeResponse,
 )
 
@@ -285,3 +289,65 @@ def commit_import(
         rejected=[_invalid(row) for row in result.rejected],
         unresolved=result.unresolved,
     )
+
+
+RunId = Annotated[int, Path(ge=1, description="The id of a confirmed import.")]
+RUN_ERRORS: dict[int | str, dict[str, Any]] = {
+    status.HTTP_404_NOT_FOUND: {"description": "No such import."},
+}
+
+
+@router.get("/import-runs", summary="List confirmed imports")
+def list_import_runs(
+    user_id: UserId,
+    imports: Imports,
+    sort: Annotated[
+        str,
+        Query(
+            pattern="^(created_at|account_id|holdings_count|trades_count|total_value)$",
+            description="The column to sort by.",
+        ),
+    ] = "created_at",
+    descending: Annotated[bool, Query(description="Sort the largest or newest first.")] = True,
+    limit: Annotated[int, Query(ge=1, le=100, description="How many imports to return.")] = 20,
+    offset: Annotated[int, Query(ge=0, description="How many imports to skip.")] = 0,
+) -> ImportRunPage:
+    """List the imports you confirmed, newest first unless sorted otherwise, a page at a time."""
+    items, total = imports.runs(user_id, sort, descending, limit, offset)
+    return ImportRunPage(items=[ImportRunResponse(**item) for item in items], total=total)  # type: ignore[arg-type]
+
+
+@router.get(
+    "/import-runs/{run_id}/holdings",
+    summary="List the holdings of an import",
+    responses=RUN_ERRORS,
+)
+def list_import_run_holdings(
+    user_id: UserId, run_id: RunId, imports: Imports
+) -> list[ImportRunHoldingResponse]:
+    """List the holdings an import left, as they were when it was confirmed."""
+    from equicast import UnknownImportError
+
+    try:
+        found = imports.run_holdings(user_id, run_id)
+    except UnknownImportError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return [ImportRunHoldingResponse(**item) for item in found]  # type: ignore[arg-type]
+
+
+@router.get(
+    "/import-runs/{run_id}/trades",
+    summary="List the trades of an import",
+    responses=RUN_ERRORS,
+)
+def list_import_run_trades(
+    user_id: UserId, run_id: RunId, imports: Imports
+) -> list[ImportRunTradeResponse]:
+    """List the trades an import added, oldest first."""
+    from equicast import UnknownImportError
+
+    try:
+        found = imports.run_trades(user_id, run_id)
+    except UnknownImportError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return [ImportRunTradeResponse(**item) for item in found]  # type: ignore[arg-type]

@@ -20,6 +20,8 @@ class TransactionTable(Base):
     user_id: Mapped[int]
     account_id: Mapped[int]
     batch_id: Mapped[int | None] = mapped_column(default=None)
+    #: The import run that recorded the trade; ``None`` for an opening balance or an older import.
+    run_id: Mapped[int | None] = mapped_column(default=None)
     #: The pie the trade belongs to; ``0`` is the account itself. A pie's ``dedup_key`` is prefixed
     #: with ``pie<id>:`` so the same trade can be recorded in the account and in a pie.
     pie_id: Mapped[int] = mapped_column(default=0, server_default="0")

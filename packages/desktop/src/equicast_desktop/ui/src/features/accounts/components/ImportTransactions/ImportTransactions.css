@@ -1,0 +1,25 @@
+.import-transactions {
+  margin-top: 16px;
+}
+
+.import-transactions-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.import-transactions td a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.import-transactions td a:hover {
+  text-decoration: underline;
+}

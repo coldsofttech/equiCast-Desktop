@@ -167,3 +167,22 @@ export const commitImport = (userId, importId, tickers, mappings = {}, destinati
     method: 'POST',
     body: JSON.stringify({ tickers, mappings, destinations }),
   });
+
+/**
+ * One page of the user's confirmed imports.
+ *
+ * @param {number} userId
+ * @param {{ sort?: string, descending?: boolean, limit?: number, offset?: number }} [page]
+ */
+export const listImportRuns = (userId, { sort = 'created_at', descending = true, limit = 20, offset = 0 } = {}) =>
+  request(
+    `/users/${userId}/import-runs?sort=${sort}&descending=${descending}&limit=${limit}&offset=${offset}`,
+  );
+
+/** The holdings an import left. */
+export const listImportRunHoldings = (userId, runId) =>
+  request(`/users/${userId}/import-runs/${runId}/holdings`);
+
+/** The trades an import added. */
+export const listImportRunTrades = (userId, runId) =>
+  request(`/users/${userId}/import-runs/${runId}/trades`);

@@ -6,6 +6,7 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- Every confirmed import is recorded with its date, account, holdings, trades and total value, so it can be looked back at.
 - A trades import converts a trade in another currency at the exchange rate on its trade date, and keeps that rate's date with the trade.
 - Holdings can be valued at the latest prices in the user's currency: value, profit or loss and its percentage, with prices quoted in pence or another currency converted.
 - A holding imported from an Average Price file records the day it was imported.

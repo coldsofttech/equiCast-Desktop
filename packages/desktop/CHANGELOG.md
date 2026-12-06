@@ -20,6 +20,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- Import has a Transactions tab listing every import you confirmed; open one to see its holdings and trades.
 - A sort button beside Add on an account's Holdings: Alphabetical, Total value, Profit/loss (amount or %), with a repeat click flipping the direction; your choice is remembered.
 - Profit/loss and profit/loss % show in green for a profit and red for a loss on the account, accounts list and pie pages.
 - An account's value, profit/loss and profit/loss % (and each holding's) show live figures from the app's calculations, refreshed on your Live price refresh setting; the Accounts list shows the same totals.

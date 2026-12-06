@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { BsSearch } from 'react-icons/bs';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { commitImport, remapImport } from '../../../../api/accounts/index.js';
-import { getInstrument, getStats } from '../../../../api/instruments/instruments.js';
+import { useInstrumentDetails } from '../../hooks/useInstrumentDetails.js';
 import { formatPrice } from '../../../../utils/format.js';
 import {
   InstrumentIcon,
@@ -12,7 +12,9 @@ import {
 import '../../../screener/pages/Screener/Screener.css';
 import '../../../screener/components/ScreenerResults/ScreenerTable.css';
 import { SymbolSearch } from '../../../../shared/components/SymbolSearch/SymbolSearch.jsx';
+import { useOutOfView } from '../../../screener/hooks/useOutOfView.js';
 import { SortHeader } from '../../../screener/components/ScreenerResults/SortHeader.jsx';
+import { TradeTable } from '../../components/ImportTables/ImportTables.jsx';
 
 /**
  * @typedef {{ ticker: string, add_quantity: number, add_average_price: number, quantity: number,
@@ -112,71 +114,6 @@ function InstrumentTable({ instruments, symbols, onChange, pies, destinations, o
         </tbody>
       </table>
     </>
-  );
-}
-
-/**
- * A plain table of trades, in the order the API sends them (by date).
- *
- * @param {{ trades: Trade[], label: string, currency: string,
- *   details: Record<string, Details> }} props
- */
-function TradeTable({ trades, label, currency, details }) {
-  return (
-    <table className="screener-table import-table" aria-label={label}>
-      <thead>
-        <tr>
-          <th scope="col">Date</th>
-          <th scope="col">Holding</th>
-          <th scope="col">Type</th>
-          <th scope="col">Side</th>
-          <th scope="col" className="num">
-            Shares
-          </th>
-          <th scope="col" className="num">
-            Original price
-          </th>
-          <th scope="col" className="num">
-            FX rate
-          </th>
-          <th scope="col" className="num">
-            Average price
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {trades.map((trade) => (
-          <tr key={trade.row_number}>
-            <td>{trade.trade_date}</td>
-            <td>
-              <span className="instrument-name">
-                <InstrumentIcon
-                  url={details[trade.ticker]?.icon}
-                  symbol={trade.ticker}
-                  type={details[trade.ticker]?.type}
-                />
-                <strong>{trade.ticker}</strong>
-                {details[trade.ticker]?.name && (
-                  <span className="muted">{details[trade.ticker].name}</span>
-                )}
-              </span>
-            </td>
-            <td>
-              <TypeBadge type={details[trade.ticker]?.type} />
-            </td>
-            <td>
-              <span className="chip">{trade.side === 'SELL' ? 'Sell' : 'Buy'}</span>
-            </td>
-            <td className="num">{trade.no_of_shares}</td>
-            <td className="num">{formatPrice(trade.price, trade.currency || currency)}</td>
-            <td className="num" title={trade.fx_rate_date ? `Rate on ${trade.fx_rate_date}` : undefined}>
-              {trade.fx_rate ?? '–'}
-            </td>
-            <td className="num">{formatPrice(trade.average_price ?? trade.price, currency)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   );
 }
 
@@ -283,6 +220,7 @@ export function ImportReview({ user }) {
   const [leftOutOpen, setLeftOutOpen] = useState(true);
   const [tradesOpen, setTradesOpen] = useState(false);
   const [duplicatesOpen, setDuplicatesOpen] = useState(false);
+  const [headingRef, scrolled] = useOutOfView();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const suggested = first?.instruments ?? [];
@@ -353,31 +291,10 @@ export function ImportReview({ user }) {
     };
   }, [editsKey, applied, first, positions, user.id]);
 
-  const [details, setDetails] = useState(/** @type {Record<string, Details>} */ ({}));
-
   // The file only has tickers, so look up each one's name, type and icon; a miss leaves it bare.
-  useEffect(() => {
-    let current = true;
-    const tickers = new Set([...positions, ...trades, ...duplicates].map((item) => item.ticker));
-    for (const ticker of tickers) {
-      Promise.allSettled([getInstrument(ticker), getStats(ticker)]).then(([found, stats]) => {
-        if (!current) return;
-        const info = found.status === 'fulfilled' ? found.value : {};
-        setDetails((known) => ({
-          ...known,
-          [ticker]: {
-            name: info.name ?? '',
-            type: info.quote_type ?? '',
-            icon: info.icon_url ?? '',
-            currency: stats.status === 'fulfilled' ? (stats.value.currency ?? '') : '',
-          },
-        }));
-      });
-    }
-    return () => {
-      current = false;
-    };
-  }, [positions, trades, duplicates]);
+  const details = useInstrumentDetails(
+    [...positions, ...trades, ...duplicates].map((item) => item.ticker),
+  );
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -469,15 +386,17 @@ export function ImportReview({ user }) {
 
   return (
     <section className="profile" aria-labelledby="import-review-title">
-      <div className="import-titlebar">
-        <h2 id="import-review-title" className="import-titlebar-title">
-          Import
-        </h2>
-        {accountName && <span className="chip">{accountName}</span>}
-      </div>
+      {scrolled && (
+        <div className="import-titlebar">
+          <h2 className="import-titlebar-title">Import</h2>
+          {accountName && <span className="chip">{accountName}</span>}
+        </div>
+      )}
       <div className="page-heading">
         <div>
-          <h1 className="page-title">Review your import</h1>
+          <h1 id="import-review-title" ref={headingRef} className="page-title">
+            Review your import
+          </h1>
           <p className="muted">
             {accountName ? `Into ${accountName}. ` : ''}
             {isTrades

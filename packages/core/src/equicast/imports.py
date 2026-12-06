@@ -845,6 +845,43 @@ class ImportStore:
             unresolved,
         )
 
+    def runs(
+        self,
+        user_id: int,
+        sort: str = "created_at",
+        descending: bool = True,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[dict[str, object]], int]:
+        """Return a page of the user's confirmed imports and how many there are in all."""
+        return self._imports.runs(user_id, sort, descending, limit, offset)
+
+    def run_holdings(self, user_id: int, run_id: int) -> list[dict[str, object]]:
+        """Return the holdings an import left.
+
+        Raises:
+            UnknownImportError: If the user has no such import.
+        """
+        from equicast.errors import UnknownImportError
+
+        found = self._imports.run_holdings(user_id, run_id)
+        if found is None:
+            raise UnknownImportError("no such import")
+        return found
+
+    def run_trades(self, user_id: int, run_id: int) -> list[dict[str, object]]:
+        """Return the trades an import added.
+
+        Raises:
+            UnknownImportError: If the user has no such import.
+        """
+        from equicast.errors import UnknownImportError
+
+        found = self._imports.run_trades(user_id, run_id)
+        if found is None:
+            raise UnknownImportError("no such import")
+        return found
+
     def _resolve(
         self,
         user_id: int,
