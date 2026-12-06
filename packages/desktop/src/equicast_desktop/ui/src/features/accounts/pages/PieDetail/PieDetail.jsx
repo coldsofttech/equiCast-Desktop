@@ -1,10 +1,14 @@
 import { SummaryStrip } from '../../../../shared/components/SummaryStrip/SummaryStrip.jsx';
+import { PieHeading } from '../../components/PieHeading/PieHeading.jsx';
+import { PieHighlights } from '../../components/PieHighlights/PieHighlights.jsx';
+import { usePieSummary } from '../../hooks/usePieSummary.js';
+import { useRefreshTick } from '../../hooks/useRefreshTick.js';
+import { pieStats, pieSummaryItems } from '../../utils/pieSummary.js';
 import '../AccountDetail/AccountDetail.css';
 import './PieDetail.css';
 import { useEffect, useRef, useState } from 'react';
 import { BsBoxArrowInDown, BsBoxArrowUp, BsPencil } from 'react-icons/bs';
 import { Link, useParams } from 'react-router-dom';
-import { formatMoneyCompact } from '../../../../utils/format.js';
 import { profitClass } from '../../../../utils/profit.js';
 import {
   exportFromPie,
@@ -69,6 +73,8 @@ export function PieDetail({ user, balancesHidden = false }) {
   const [holdings, setHoldings] = useState(/** @type {PieHolding[]} */ ([]));
   const [accountName, setAccountName] = useState('');
   const [compact, setCompact] = useState(false);
+  const tick = useRefreshTick(user.live_refresh_minutes || 5, false);
+  const summary = usePieSummary(user.id, accountId, pieId, tick);
   const [holdingSort, setHoldingSort] = useState(loadHoldingSort);
   const headingRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [instruments, setInstruments] = useState(
@@ -224,10 +230,8 @@ export function PieDetail({ user, balancesHidden = false }) {
   if (!pie) return <PageLoading label="Loading pie…" />;
 
   const hidden = '••••••';
-  const value = holdings.reduce((sum, item) => sum + (item.value ?? 0), 0);
-  const invested = holdings.reduce((sum, item) => sum + item.quantity * item.average_price, 0);
-  const profit = value - invested;
-  const profitPct = invested > 0 ? (profit / invested) * 100 : 0;
+  const stats = pieStats(holdings);
+  const { value, profit, profitPct } = stats;
   const currency = user.currency || 'GBP';
   const sign = profit < 0 ? '-' : '+';
   return (
@@ -245,74 +249,56 @@ export function PieDetail({ user, balancesHidden = false }) {
           </span>
         </div>
       )}
-      <div className="page-heading" ref={headingRef}>
-        <div className="account-card-summary">
-          <Icon name={pie.icon} size={72} />
-          <div>
-            <h2 className="eyebrow">Pie</h2>
-            <h1 id="pie-title" className="page-title">
-              {pie.name}
-            </h1>
-            {accountName && <span className="chip">{accountName}</span>}
-            {pie.description && <p className="muted">{pie.description}</p>}
-          </div>
-        </div>
-        {!editing && (
-          <div className="account-actions">
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Import"
-              title="Import"
-              onClick={() => openMove('import')}
-            >
-              <BsBoxArrowInDown aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Export"
-              title="Export"
-              onClick={() => openMove('export')}
-            >
-              <BsBoxArrowUp aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Edit allocations"
-              title="Edit allocations"
-              onClick={() => setEditing(true)}
-            >
-              <BsPencil aria-hidden="true" />
-            </button>
-          </div>
-        )}
-      </div>
+      <PieHeading
+        headingRef={headingRef}
+        pie={pie}
+        accountName={accountName}
+        currency={currency}
+        count={stats.count}
+        summary={summary}
+        hidden={balancesHidden}
+        money={money}
+        actions={
+          !editing && (
+            <div className="account-actions">
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Import"
+                title="Import"
+                onClick={() => openMove('import')}
+              >
+                <BsBoxArrowInDown aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Export"
+                title="Export"
+                onClick={() => openMove('export')}
+              >
+                <BsBoxArrowUp aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Edit allocations"
+                title="Edit allocations"
+                onClick={() => setEditing(true)}
+              >
+                <BsPencil aria-hidden="true" />
+              </button>
+            </div>
+          )
+        }
+      />
 
-      <SummaryStrip
-        items={[
-          {
-            label: 'Value',
-            value: balancesHidden ? hidden : money(value),
-            short: balancesHidden ? hidden : formatMoneyCompact(value, currency),
-          },
-          {
-            label: 'Invested',
-            value: balancesHidden ? hidden : money(invested),
-            short: balancesHidden ? hidden : formatMoneyCompact(invested, currency),
-          },
-          {
-            label: 'Profit / loss',
-            value: balancesHidden ? hidden : `${sign}${money(Math.abs(profit))}`,
-            short: balancesHidden
-              ? hidden
-              : `${sign}${formatMoneyCompact(Math.abs(profit), currency)}`,
-            pct: balancesHidden ? '••••' : `${sign}${Math.abs(profitPct).toFixed(1)}%`,
-            profit,
-          },
-          { label: 'Income / dividends', value: balancesHidden ? hidden : money(0) },
-        ]}
+      <SummaryStrip compact items={pieSummaryItems(stats, summary, currency, balancesHidden)} />
+      <PieHighlights
+        stats={stats}
+        realised={summary?.realised ?? null}
+        hidden={balancesHidden}
+        money={money}
       />
 
       {pie && !editing && (

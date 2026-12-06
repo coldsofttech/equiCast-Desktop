@@ -101,6 +101,7 @@ if TYPE_CHECKING:
     from equicast_api.schemas.v1.users.accounts.pie_history import (
         PieHistoryResponse,
         PieIntradayResponse,
+        PieSummaryResponse,
     )
     from equicast_api.schemas.v1.users.accounts.pies import (
         PieAllocation,
@@ -240,6 +241,8 @@ _EXPORTS = {
     "equicast_api.schemas.v1.users.accounts.pie_history": (
         "PieHistoryResponse",
         "PieIntradayResponse",
+    "PieSummaryResponse",
+        "PieSummaryResponse",
     ),
     "equicast_api.schemas.v1.users.accounts.pies": (
         "PieAllocation",

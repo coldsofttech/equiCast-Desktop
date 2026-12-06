@@ -1,6 +1,6 @@
 """A pie's value over time, shaped like an instrument's price history."""
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from equicast_api.schemas.v1.market.instruments.price import HistoryResponse, IntradayResponse
 
@@ -23,4 +23,22 @@ class PieIntradayResponse(IntradayResponse):
 
     invested: list[float] = Field(
         description="What the shares held then cost, in the user's currency.", examples=[[1200.0]]
+    )
+
+
+class PieSummaryResponse(BaseModel):
+    """What a pie has locked in and how it moved since the previous close."""
+
+    realised: float = Field(
+        description="Profit or loss the pie's sells locked in, in the user's currency.",
+        examples=[41.2],
+    )
+    today_change: float | None = Field(
+        description="Change in the pie's value since the previous close, in the user's currency; "
+        "null when no holding has two closes.",
+        examples=[-1.49],
+    )
+    today_pct: float | None = Field(
+        description="That change as a percentage of the value at the previous close.",
+        examples=[-0.28],
     )

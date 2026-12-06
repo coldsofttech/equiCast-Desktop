@@ -10,6 +10,7 @@ All notable changes to `equicast-api` are documented here. The format follows [K
 
 ### Added
 
+- A pie's realised profit and its change since the previous close are available.
 - A pie's growth over 1 to 10 years is available, blending its holdings by current value.
 - A pie's asset allocation and market cap allocation are available, weighted by current value.
 - A pie's sector allocation is available, with each sector's industries, weighted by current value.

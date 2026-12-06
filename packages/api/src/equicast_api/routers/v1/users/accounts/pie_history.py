@@ -11,7 +11,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from equicast_api.routers.v1.ids import AccountId, PieId, UserId
 from equicast_api.routers.v1.market.common import Market
 from equicast_api.routers.v1.users.accounts.valuation import Valued
-from equicast_api.schemas.v1 import PieHistoryResponse, PieIntradayResponse
+from equicast_api.schemas.v1 import (
+    PieHistoryResponse,
+    PieIntradayResponse,
+    PieSummaryResponse,
+)
 
 if TYPE_CHECKING:
     from equicast import MarketSearch, Valuer
@@ -159,4 +163,37 @@ def get_pie_intraday_value(
         low=values,
         close=values,
         invested=[p.invested for p in points],
+    )
+
+
+@router.get("/summary", summary="Get a pie's realised profit and today's change", responses=ERRORS)
+def get_pie_summary(
+    user_id: UserId,
+    account_id: AccountId,
+    pie_id: PieId,
+    histories: Histories,
+    market: Market,
+    valued: Valued,
+) -> PieSummaryResponse:
+    """Return the profit the pie's sells locked in and its change since the previous close.
+
+    Today's change values the shares held now at each holding's last two closes, in the user's
+    currency. It is null when no holding has two closes.
+    """
+    from equicast import NotFoundError
+    from equicast.pies.summary import day_change
+    from equicast_market import MarketDataError
+
+    try:
+        steps = histories.steps(user_id, account_id, pie_id)
+        realised = histories.realised(user_id, account_id, pie_id)
+        change, before = day_change(steps, _priced(market, valued, steps, None))
+    except NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except MarketDataError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
+    return PieSummaryResponse(
+        realised=realised,
+        today_change=change if before else None,
+        today_pct=change / before * 100 if before else None,
     )
