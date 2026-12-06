@@ -347,6 +347,7 @@ export function PieDetail({ user, balancesHidden = false }) {
           <PieMoveForm
             mode={moving}
             options={moveOptions}
+            instruments={instruments}
             onSubmit={async (move) => {
               const run = moving === 'import' ? importIntoPie : exportFromPie;
               setHoldings(await run(user.id, accountId, pieId, move));

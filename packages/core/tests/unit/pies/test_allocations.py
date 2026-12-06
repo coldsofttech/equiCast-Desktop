@@ -389,9 +389,9 @@ def test_a_percentage_out_of_range_is_refused(world: World, percent: float) -> N
         world.move_in("AAPL", percent)
 
 
-def test_a_percentage_with_three_decimals_is_refused(world: World) -> None:
-    with pytest.raises(ValidationError, match="at most 2 decimals"):
-        world.move_out("AAPL", 33.333)
+def test_a_percentage_with_nine_decimals_is_refused(world: World) -> None:
+    with pytest.raises(ValidationError, match="at most 8 decimals"):
+        world.move_out("AAPL", 33.333333333)
 
 
 def test_an_empty_symbol_to_move_is_refused(world: World) -> None:

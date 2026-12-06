@@ -6,6 +6,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- Moving a holding into or out of a pie now picks it from a search-style list and lets you enter either a percentage or a number of shares; quantities read "2 shares".
 - Confirming an account deletion in a search-style popup instead of a side panel.
 - Choosing the file type (auto-detect, generic or Trading 212) from a search-style popup when importing, on an account and in Settings.
 - Importing a Trading 212 export: the review shows the market symbol matched to each ticker, lets you correct or find one, lists the rows that are not trades and warns about splits and similar.

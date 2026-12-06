@@ -1,0 +1,74 @@
+.pie-move-picker {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.pie-move-picker .holding-list {
+  max-height: 16rem;
+  list-style: none;
+}
+
+.pie-move-picker .holding-choice {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pie-move-picker .holding-list {
+  overflow-x: hidden;
+}
+
+.pie-move-picker .holding-list > li {
+  min-width: 0;
+}
+
+.pie-move-picker .holding-choice {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.pie-move-picker .instrument-name {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  flex-wrap: nowrap;
+}
+
+.pie-move-picker .instrument-name > .muted {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pie-move-picker .instrument-name > strong,
+.pie-move-picker .type-badge,
+.pie-move-held {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.pie-move-none {
+  padding: 0.6rem 0.75rem;
+}
+
+.spotlight-form .pie-move-selected {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.pie-move-by {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.pie-move-by .holding-choice {
+  text-align: center;
+}
+
+.pie-move-by .holding-choice[aria-pressed='true'] {
+  background: var(--surface);
+  border-color: var(--text);
+}

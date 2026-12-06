@@ -6,6 +6,7 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- Moving a holding into or out of a pie accepts a percentage with up to 8 decimals, so fractional share counts move exactly.
 - A Trading 212 export imported into a per-transaction account becomes one entry per trade, rebuilds the position by date whatever order files arrive in, and adds nothing when imported again.
 - Importing a Trading 212 History export, replayed by date into the account, with deposits, dividends and other rows counted and splits and similar flagged.
 - A saved ticker mapping from a broker's ticker to a market symbol, resolved by a saved choice, then the ISIN, then a guess from the currency, and remembered once an import is confirmed; mappings can be listed, changed and deleted.

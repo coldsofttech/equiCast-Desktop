@@ -214,8 +214,8 @@ class PieStore:
             raise ValidationError("symbol must not be empty")
         if not isfinite(percent) or percent <= 0 or percent > 100:
             raise ValidationError("percentage must be above 0 and at most 100")
-        if abs(percent * 100 - round(percent * 100)) > 1e-6:
-            raise ValidationError("percentage must have at most 2 decimals")
+        if abs(percent * 1e8 - round(percent * 1e8)) > 1e-4:
+            raise ValidationError("percentage must have at most 8 decimals")
         self._require_pie(user_id, account_id, pie_id)
         rows = self._pies.move(account_id, pie_id, symbol, percent, into_pie=into_pie)
         return holdings_from_rows(rows, price_of)
