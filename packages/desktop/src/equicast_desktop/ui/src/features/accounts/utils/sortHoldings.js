@@ -11,11 +11,12 @@ export const HOLDING_SORT_OPTIONS = [
 export const DEFAULT_HOLDING_SORT = { key: 'value', descending: true };
 
 const STORAGE_KEY = 'equicast.holdingSort';
+export const PIE_SORT_STORAGE_KEY = 'equicast.pieSort';
 
 /** The saved sort, or the default when nothing valid is stored. */
-export function loadHoldingSort() {
+export function loadHoldingSort(storageKey = STORAGE_KEY) {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
     if (
       saved &&
       HOLDING_SORT_OPTIONS.some((option) => option.value === saved.key) &&
@@ -30,9 +31,9 @@ export function loadHoldingSort() {
 }
 
 /** @param {HoldingSort} sort */
-export function saveHoldingSort(sort) {
+export function saveHoldingSort(sort, storageKey = STORAGE_KEY) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sort));
+    localStorage.setItem(storageKey, JSON.stringify(sort));
   } catch {
     // The sort still applies for this visit.
   }

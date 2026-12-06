@@ -18,6 +18,15 @@ import { AllocationEditor } from '../../components/AllocationEditor/AllocationEd
 import { PieMoveForm } from '../../components/PieMoveForm/PieMoveForm.jsx';
 import { Drawer } from '../../../../shared/components/Drawer/Drawer.jsx';
 import { Icon } from '../../../../icons/Icon.jsx';
+import { PageLoading } from '../../../../shared/components/PageLoading/PageLoading.jsx';
+import { SortMenu } from '../../../../shared/components/SortMenu/SortMenu.jsx';
+import {
+  chooseHoldingSort,
+  HOLDING_SORT_OPTIONS,
+  loadHoldingSort,
+  saveHoldingSort,
+  sortHoldings,
+} from '../../utils/sortHoldings.js';
 import { EmptyState } from '../../../../shared/components/EmptyState/EmptyState.jsx';
 import { HoldingCard } from '../../../../shared/components/HoldingCard/HoldingCard.jsx';
 
@@ -56,6 +65,7 @@ export function PieDetail({ user, balancesHidden = false }) {
   const [holdings, setHoldings] = useState(/** @type {PieHolding[]} */ ([]));
   const [accountName, setAccountName] = useState('');
   const [compact, setCompact] = useState(false);
+  const [holdingSort, setHoldingSort] = useState(loadHoldingSort);
   const headingRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [instruments, setInstruments] = useState(
     /** @type {Record<string, { name: string, icon_url: string, instrument_type: string }>} */ ({}),
@@ -108,34 +118,6 @@ export function PieDetail({ user, balancesHidden = false }) {
         setPie(found);
         setAccountName(owner.name);
         setHoldings(items);
-
-        // Pie holdings the account does not hold have no details yet: look them up.
-        const known = new Set(positions.map((/** @type {{ticker: string}} */ p) => p.ticker));
-        const missing = items
-          .map((/** @type {PieHolding} */ item) => item.symbol)
-          .filter((/** @type {string} */ symbol) => !known.has(symbol));
-        Promise.allSettled(
-          missing.map((/** @type {string} */ symbol) => getInstrument(symbol)),
-        ).then((results) => {
-          if (!current) return;
-          const found = Object.fromEntries(
-            results.flatMap((result, index) =>
-              result.status === 'fulfilled'
-                ? [
-                    [
-                      missing.at(index),
-                      {
-                        name: result.value.name,
-                        icon_url: result.value.icon_url,
-                        instrument_type: result.value.quote_type,
-                      },
-                    ],
-                  ]
-                : [],
-            ),
-          );
-          setInstruments((existing) => ({ ...existing, ...found }));
-        });
       })
       .catch((err) => {
         if (current) setLoadError(err instanceof Error ? err.message : String(err));
@@ -145,6 +127,48 @@ export function PieDetail({ user, balancesHidden = false }) {
     };
   }, [user.id, accountId, pieId]);
 
+  // Holdings the account does not hold have no details yet (including ones just allocated): look
+  // each one up once, retrying, since the market can be slow the first time it sees a symbol.
+  const requested = useRef(/** @type {Set<string>} */ (new Set()));
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    const missing = holdings
+      .map((item) => item.symbol)
+      .filter((symbol) => !instruments[symbol] && !requested.current.has(symbol));
+    missing.forEach((symbol) => requested.current.add(symbol));
+    /** @param {string} symbol @param {number} [attempts] */
+    const lookup = async (symbol, attempts = 3) => {
+      try {
+        return await getInstrument(symbol);
+      } catch (err) {
+        if (attempts <= 1 || !mounted.current) throw err;
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        return lookup(symbol, attempts - 1);
+      }
+    };
+    missing.forEach((symbol) => {
+      lookup(symbol)
+        .then((item) => {
+          if (!mounted.current) return;
+          setInstruments((existing) => ({
+            ...existing,
+            [symbol]: {
+              name: item.name,
+              icon_url: item.icon_url,
+              instrument_type: item.quote_type,
+            },
+          }));
+        })
+        .catch(() => requested.current.delete(symbol));
+    });
+  }, [holdings, instruments]);
+
   // Show the compact header once the page heading has scrolled out of view.
   useEffect(() => {
     const node = headingRef.current;
@@ -153,6 +177,13 @@ export function PieDetail({ user, balancesHidden = false }) {
     observer.observe(node);
     return () => observer.disconnect();
   }, [pie]);
+
+  /** @param {string} key */
+  const chooseSort = (key) => {
+    const next = chooseHoldingSort(holdingSort, key);
+    setHoldingSort(next);
+    saveHoldingSort(next);
+  };
 
   const closeMove = () => setMoving(null);
 
@@ -186,7 +217,7 @@ export function PieDetail({ user, balancesHidden = false }) {
       </section>
     );
   }
-  if (!pie) return <section className="profile" aria-busy="true" />;
+  if (!pie) return <PageLoading label="Loading pie…" />;
 
   const hidden = '••••••';
   const value = holdings.reduce((sum, item) => sum + (item.value ?? 0), 0);
@@ -283,6 +314,16 @@ export function PieDetail({ user, balancesHidden = false }) {
           <h2 id="pie-holdings-title" className="account-section-title">
             Holdings
           </h2>
+          {!editing && holdings.length > 1 && (
+            <div className="account-section-actions">
+              <SortMenu
+                label="Sort holdings"
+                options={HOLDING_SORT_OPTIONS}
+                sort={holdingSort}
+                onSelect={chooseSort}
+              />
+            </div>
+          )}
         </div>
         {moveError && (
           <p className="login-error" role="alert">
@@ -308,10 +349,24 @@ export function PieDetail({ user, balancesHidden = false }) {
           </div>
         ) : (
           <ul className="holding-list">
-            {holdings.map((holding) => {
-              const cost = holding.quantity * holding.average_price;
-              const gain = (holding.value ?? cost) - cost;
-              const gainPct = cost > 0 ? (gain / cost) * 100 : 0;
+            {sortHoldings(
+              holdings.map((holding) => {
+                const cost = holding.quantity * holding.average_price;
+                const gain = (holding.value ?? cost) - cost;
+                return {
+                  holding,
+                  cost,
+                  gain,
+                  name: instruments[holding.symbol]?.name ?? '',
+                  ticker: holding.symbol,
+                  value: holding.value ?? cost,
+                  profit: gain,
+                  profit_pct: cost > 0 ? (gain / cost) * 100 : 0,
+                  price: holding.value === null ? null : 1,
+                };
+              }),
+              holdingSort,
+            ).map(({ holding, gain, profit_pct: gainPct }) => {
               const gainSign = gain < 0 ? '-' : '+';
               const instrument = instruments[holding.symbol];
               return (

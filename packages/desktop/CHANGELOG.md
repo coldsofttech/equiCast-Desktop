@@ -6,6 +6,8 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Changed
 
+- A pie's holdings and an account's pies can be sorted by name, total value, or profit or loss, and the pie page shows a spinner while loading.
+- An account's pies show only their holding count, and a new pie shows £0.00 instead of NaN.
 - The trades of an import show their original price, exchange rate and average price in your currency.
 - The dashboard shows each account's real value, profit or loss and pie and holding counts, and a net worth total.
 - The account page's summary shows a large Value with Invested, Profit/loss and Income beneath it, instead of three cards.

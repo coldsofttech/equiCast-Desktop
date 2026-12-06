@@ -27,6 +27,7 @@ import {
   chooseHoldingSort,
   HOLDING_SORT_OPTIONS,
   loadHoldingSort,
+  PIE_SORT_STORAGE_KEY,
   saveHoldingSort,
   sortHoldings,
 } from '../../utils/sortHoldings.js';
@@ -69,11 +70,18 @@ export function AccountDetail({ user, balancesHidden = false }) {
   const [holdings, setHoldings] = useState(/** @type {Holding[]} */ ([]));
   const [addingHolding, setAddingHolding] = useState(false);
   const [holdingSort, setHoldingSort] = useState(loadHoldingSort);
+  const [pieSort, setPieSort] = useState(() => loadHoldingSort(PIE_SORT_STORAGE_KEY));
   /** @param {string} key */
   const chooseSort = (key) => {
     const next = chooseHoldingSort(holdingSort, key);
     setHoldingSort(next);
     saveHoldingSort(next);
+  };
+  /** @param {string} key */
+  const choosePieSort = (key) => {
+    const next = chooseHoldingSort(pieSort, key);
+    setPieSort(next);
+    saveHoldingSort(next, PIE_SORT_STORAGE_KEY);
   };
   const importFile = useImportFile(user.id);
   const tick = useRefreshTick(
@@ -291,15 +299,23 @@ export function AccountDetail({ user, balancesHidden = false }) {
             <h2 id="pies-title" className="account-section-title">
               Pies
             </h2>
-            <button
-              type="button"
-              className="button-outline account-add"
-              aria-label="Add Pie"
-              title="Add Pie"
-              onClick={() => setAddingPie(true)}
-            >
-              <BsPlusLg aria-hidden="true" />
-            </button>
+            <div className="account-section-actions">
+              <SortMenu
+                label="Sort pies"
+                options={HOLDING_SORT_OPTIONS}
+                sort={pieSort}
+                onSelect={choosePieSort}
+              />
+              <button
+                type="button"
+                className="button-outline account-add"
+                aria-label="Add Pie"
+                title="Add Pie"
+                onClick={() => setAddingPie(true)}
+              >
+                <BsPlusLg aria-hidden="true" />
+              </button>
+            </div>
           </div>
           {pies.length === 0 ? (
             <div className="profile-card">
@@ -310,7 +326,10 @@ export function AccountDetail({ user, balancesHidden = false }) {
             </div>
           ) : (
             <ul className="holding-list">
-              {pies.map((pie) => (
+              {sortHoldings(
+                pies.map((pie) => ({ ...pie, ticker: pie.name, price: 1 })),
+                pieSort,
+              ).map((pie) => (
                 <li
                   key={pie.id}
                   className="profile-card holding-item holding-position"
@@ -325,8 +344,6 @@ export function AccountDetail({ user, balancesHidden = false }) {
                     </span>
                     <span className="muted">
                       {pie.holdings.length === 1 ? '1 holding' : `${pie.holdings.length} holdings`}
-                      {pie.holdings.length > 0 &&
-                        `: ${pie.holdings.map((item) => item.symbol).join(', ')}`}
                     </span>
                   </span>
                   <span className="holding-figures">
@@ -424,7 +441,7 @@ export function AccountDetail({ user, balancesHidden = false }) {
             submitLabel="Add pie"
             onSubmit={async (details) => {
               const pie = await createPie(user.id, account.id, details);
-              setPies((current) => [...current, { holdings: [], ...pie }]);
+              setPies((current) => [...current, { holdings: [], value: 0, profit: 0, profit_pct: 0, ...pie }]);
               closePieForm();
             }}
           />

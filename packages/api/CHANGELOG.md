@@ -4,6 +4,10 @@ All notable changes to `equicast-api` are documented here. The format follows [K
 
 ## [Unreleased]
 
+### Fixed
+
+- A pie's holdings are valued in the user's currency, so a holding quoted in pence is no longer inflated 100 times.
+
 ### Added
 
 - A trades import preview shows each trade's exchange rate, the rate's date and its price in the user's currency.

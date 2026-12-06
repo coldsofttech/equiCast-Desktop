@@ -8,7 +8,7 @@ from equicast import PieStore
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from equicast_api.routers.v1.ids import AccountId, PieId, UserId
-from equicast_api.routers.v1.market.common import Market
+from equicast_api.routers.v1.users.accounts.valuation import Valued
 from equicast_api.schemas.v1 import (
     PieAllocationsReplace,
     PieCreate,
@@ -19,9 +19,7 @@ from equicast_api.schemas.v1 import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
-    from equicast import MarketSearch, Pie, PieHolding
+    from equicast import Pie, PieHolding
 
 router = APIRouter(prefix="/users/{user_id}/accounts/{account_id}/pies", tags=["pies"])
 
@@ -72,19 +70,6 @@ def _holding_response(holding: PieHolding) -> PieHoldingResponse:
         actual_pct=holding.actual_pct,
         drift_pct=holding.drift_pct,
     )
-
-
-def _price_of(market: MarketSearch) -> Callable[[str], float | None]:
-    from equicast_market import MarketDataError
-
-    def price_of(symbol: str) -> float | None:
-        try:
-            quote = market.quote(symbol)
-        except MarketDataError, ValueError:
-            return None
-        return None if quote is None else quote.price
-
-    return price_of
 
 
 @router.get("", summary="List pies", responses=ACCOUNT_ERRORS)
@@ -191,7 +176,7 @@ def import_into_pie(
     pie_id: PieId,
     body: PieMove,
     pies: Pies,
-    market: Market,
+    valued: Valued,
 ) -> list[PieHoldingResponse]:
     """Move a percentage of an account holding's quantity, and its cost, into the pie.
 
@@ -202,7 +187,7 @@ def import_into_pie(
 
     try:
         holdings = pies.import_holding(
-            user_id, account_id, pie_id, body.symbol, body.percent, _price_of(market)
+            user_id, account_id, pie_id, body.symbol, body.percent, valued.price
         )
     except NotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
@@ -222,7 +207,7 @@ def export_from_pie(
     pie_id: PieId,
     body: PieMove,
     pies: Pies,
-    market: Market,
+    valued: Valued,
 ) -> list[PieHoldingResponse]:
     """Move a percentage of a pie holding's quantity, and its cost, into the account.
 
@@ -232,7 +217,7 @@ def export_from_pie(
 
     try:
         holdings = pies.export_holding(
-            user_id, account_id, pie_id, body.symbol, body.percent, _price_of(market)
+            user_id, account_id, pie_id, body.symbol, body.percent, valued.price
         )
     except NotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
@@ -243,7 +228,7 @@ def export_from_pie(
 
 @router.get("/{pie_id}/holdings", summary="List a pie's holdings", responses=PIE_ERRORS)
 def list_pie_holdings(
-    user_id: UserId, account_id: AccountId, pie_id: PieId, pies: Pies, market: Market
+    user_id: UserId, account_id: AccountId, pie_id: PieId, pies: Pies, valued: Valued
 ) -> list[PieHoldingResponse]:
     """Return the pie's holdings with target, actual weight and drift, oldest first.
 
@@ -253,7 +238,7 @@ def list_pie_holdings(
     from equicast import NotFoundError
 
     try:
-        holdings = pies.holdings(user_id, account_id, pie_id, _price_of(market))
+        holdings = pies.holdings(user_id, account_id, pie_id, valued.price)
     except NotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return [_holding_response(holding) for holding in holdings]
@@ -266,7 +251,7 @@ def replace_pie_holdings(
     pie_id: PieId,
     body: PieAllocationsReplace,
     pies: Pies,
-    market: Market,
+    valued: Valued,
 ) -> list[PieHoldingResponse]:
     """Store the pie's whole allocation set at once, or nothing at all.
 
@@ -282,7 +267,7 @@ def replace_pie_holdings(
             account_id,
             pie_id,
             [(item.symbol, item.target_pct) for item in body.allocations],
-            _price_of(market),
+            valued.price,
         )
     except NotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
