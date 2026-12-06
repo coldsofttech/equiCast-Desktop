@@ -1,3 +1,4 @@
+import '../AccountDetail/AccountDetail.css';
 import './PieDetail.css';
 import { useEffect, useRef, useState } from 'react';
 import { BsBoxArrowInDown, BsBoxArrowUp, BsPencil } from 'react-icons/bs';
@@ -254,23 +255,26 @@ export function PieDetail({ user, balancesHidden = false }) {
       </div>
 
       <dl className="account-summary">
-        <div className="profile-card">
+        <div className="account-summary-hero">
           <dt>Value</dt>
           <dd className="account-summary-value">{balancesHidden ? hidden : money(value)}</dd>
-          <dd className="muted">Invested {balancesHidden ? hidden : money(invested)}</dd>
         </div>
-        <div className="profile-card">
+        <div className="account-summary-stat">
+          <dt>Invested</dt>
+          <dd className="account-summary-figure">{balancesHidden ? hidden : money(invested)}</dd>
+        </div>
+        <div className="account-summary-stat">
           <dt>Profit / loss</dt>
-          <dd className={profitClass(profit, 'account-summary-value')}>
+          <dd className={profitClass(profit, 'account-summary-figure')}>
             {balancesHidden ? hidden : `${sign}${money(Math.abs(profit))}`}
-          </dd>
-          <dd className={profitClass(profit, 'muted')}>
-            {balancesHidden ? '••••' : `${sign}${Math.abs(profitPct).toFixed(1)}%`}
+            <span className="account-summary-pct">
+              {balancesHidden ? '••••' : `${sign}${Math.abs(profitPct).toFixed(1)}%`}
+            </span>
           </dd>
         </div>
-        <div className="profile-card">
+        <div className="account-summary-stat">
           <dt>Income / dividends</dt>
-          <dd className="account-summary-value">{balancesHidden ? hidden : money(0)}</dd>
+          <dd className="account-summary-figure">{balancesHidden ? hidden : money(0)}</dd>
         </div>
       </dl>
 

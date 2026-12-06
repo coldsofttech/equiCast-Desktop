@@ -9,6 +9,11 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 - The trades of an import show their original price, exchange rate and average price in your currency.
 - The dashboard shows each account's real value, profit or loss and pie and holding counts, and a net worth total.
 - The account page's summary shows a large Value with Invested, Profit/loss and Income beneath it, instead of three cards.
+- A pie's summary uses the same layout as an account's, and adding a pie opens in a centred dialog instead of a side drawer.
+
+### Fixed
+
+- Adding a pie no longer shows "Something went wrong".
 
 ### Added
 

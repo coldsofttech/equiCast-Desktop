@@ -417,16 +417,19 @@ export function AccountDetail({ user, balancesHidden = false }) {
 
       <input {...importFile.inputProps} />
       <ImportSourcePicker {...importFile.pickerProps} />
-      <Drawer open={addingPie} title="Add pie" onClose={closePieForm}>
-        <PieForm
-          submitLabel="Add pie"
-          onSubmit={async (details) => {
-            const pie = await createPie(user.id, account.id, details);
-            setPies((current) => [...current, pie]);
-            closePieForm();
-          }}
-        />
-      </Drawer>
+      <Spotlight open={addingPie} label="Add pie" onClose={closePieForm}>
+        <div className="spotlight-confirm">
+          <h2>Add pie</h2>
+          <PieForm
+            submitLabel="Add pie"
+            onSubmit={async (details) => {
+              const pie = await createPie(user.id, account.id, details);
+              setPies((current) => [...current, { holdings: [], ...pie }]);
+              closePieForm();
+            }}
+          />
+        </div>
+      </Spotlight>
 
       <Spotlight open={addingHolding} label="Add holding" onClose={closeHoldingForm}>
         <HoldingSearch
