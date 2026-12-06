@@ -767,7 +767,7 @@ class ImportStore:
             plans = self._trade_plans(user_id, pending.account_id, rows, where)
             planned = _positions(plans)
         else:
-            planned = self._position_plans(pending.account_id, rows, where)
+            planned = self._position_plans(pending.account_id, rows, where, pending.rates)
         trade_plan = plans.pop(0, None)
         in_account = [p for p in planned if not p.pie_id]
         details: dict[str, tuple[str, str, str, str]] = {}

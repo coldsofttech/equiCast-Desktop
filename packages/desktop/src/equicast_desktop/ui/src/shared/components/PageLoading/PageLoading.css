@@ -1,0 +1,35 @@
+.page-loading {
+  display: flex;
+  justify-content: center;
+  padding-top: 20vh;
+}
+
+.page-spinner {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+}
+
+.page-spinner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--chip-bg);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: page-spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-spinner::before {
+    animation-duration: 3s;
+  }
+}
+
+@keyframes page-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

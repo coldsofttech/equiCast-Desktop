@@ -68,7 +68,11 @@ if TYPE_CHECKING:
         NewsWindowResponse,
         SettingsOptionsResponse,
     )
-    from equicast_api.schemas.v1.users.accounts.accounts import AccountCreate, AccountResponse
+    from equicast_api.schemas.v1.users.accounts.accounts import (
+        AccountCreate,
+        AccountDetailResponse,
+        AccountResponse,
+    )
     from equicast_api.schemas.v1.users.accounts.holdings import HoldingCreate, HoldingResponse
     from equicast_api.schemas.v1.users.accounts.imports import (
         ImportCommit,
@@ -182,7 +186,9 @@ _EXPORTS = {
     "equicast_api.schemas.v1.users.users": ("AccountDelete", "ProfileUpdate", "UserResponse"),
     "equicast_api.schemas.v1.users.accounts.accounts": (
         "AccountCreate",
-        "AccountResponse",
+        "AccountDetailResponse",
+        "AccountDetailResponse",
+    "AccountResponse",
     ),
     "equicast_api.schemas.v1.users.accounts.holdings": (
         "HoldingCreate",

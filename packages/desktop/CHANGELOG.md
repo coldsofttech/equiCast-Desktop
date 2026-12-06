@@ -6,6 +6,8 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- Profit/loss and profit/loss % show in green for a profit and red for a loss on the account, accounts list and pie pages.
+- An account's value, profit/loss and profit/loss % (and each holding's) show live figures from the app's calculations, refreshed on your Live price refresh setting; the Accounts list shows the same totals.
 - The import review shows the original price (on wide windows), the FX rate and the average price in your currency for an Average Price file.
 - The import review has a **Goes into** choice per instrument: the account or one of its pies.
 - The import review shows a position's average price in your default currency, not the instrument's.

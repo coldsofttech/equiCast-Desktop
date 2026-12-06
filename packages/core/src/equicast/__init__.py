@@ -40,6 +40,7 @@ if TYPE_CHECKING:
         ValidationError,
     )
     from equicast.holdings import HoldingStore
+    from equicast.valuation import Valuation, Valuer, total_of
     from equicast.imports import ImportStore
     from equicast.isin import IsinSource, IsinStore, ResolvedIsin, report_url
     from equicast.logs import LOG_LEVELS, setup_logging
@@ -76,6 +77,8 @@ __all__ = [
     "Holding",
     "HoldingExistsError",
     "HoldingStore",
+    "Valuation",
+    "Valuer",
     "ImportStore",
     "InvalidCredentialsError",
     "IsinSource",
@@ -108,6 +111,7 @@ __all__ = [
     "default_db_path",
     "report_url",
     "setup_logging",
+    "total_of",
 ]
 
 # Each public name is imported from its module the first time it is used.
@@ -140,6 +144,7 @@ _EXPORTS = {
         "ValidationError",
     ),
     "equicast.holdings": ("HoldingStore",),
+    "equicast.valuation": ("Valuation", "Valuer", "total_of"),
     "equicast.imports": ("ImportStore",),
     "equicast.isin": ("IsinSource", "IsinStore", "ResolvedIsin", "report_url"),
     "equicast.logs": ("LOG_LEVELS", "setup_logging"),

@@ -110,39 +110,3 @@ svg.holding-compact-logo {
   flex: 1 1 0;
   min-width: 0;
 }
-
-.holding-loading {
-  display: flex;
-  justify-content: center;
-  padding-top: 20vh;
-}
-
-.holding-spinner {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 80px;
-  height: 80px;
-}
-
-.holding-spinner::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 3px solid var(--chip-bg);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: holding-spin 0.9s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .holding-spinner::before {
-    animation-duration: 3s;
-  }
-}
-
-@keyframes holding-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}

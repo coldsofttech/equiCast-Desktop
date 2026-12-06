@@ -17,7 +17,8 @@
   },
   "polling": {
     "screenerStatusMs": 2000,
-    "liveQuoteMs": 15000
+    "liveQuoteMs": 15000,
+    "pricesRetryMs": 3000
   },
   "format": {
     "minorUnits": ["GBp", "GBX", "ZAc", "ILA", "KWF"],

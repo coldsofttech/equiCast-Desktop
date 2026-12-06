@@ -698,7 +698,8 @@ export function ImportReview({ user }) {
           <p className="muted">
             Each ticker in your file is matched to a market symbol. Correct a wrong one or fill in a
             missing one; an instrument with no symbol is left out. Your choices are remembered for
-            the next import. Pick a pie to import an instrument into it instead of the account; it starts at a 0% target, so set its target in the pie.
+            the next import. Pick a pie to import an instrument into it instead of the account; it
+            starts at a 0% target, so set its target in the pie.
           </p>
           <InstrumentTable
             instruments={instruments}

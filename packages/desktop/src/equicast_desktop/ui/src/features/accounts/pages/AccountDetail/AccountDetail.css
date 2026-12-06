@@ -94,8 +94,11 @@
   min-width: 0;
 }
 
+/* The figures keep their width and stay on one line; the name on the left gives way instead. */
 .holding-figures {
+  flex-shrink: 0;
   text-align: right;
+  white-space: nowrap;
 }
 
 @media (max-width: 760px) {
@@ -103,6 +106,55 @@
   .account-sections {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+@media (max-width: 1100px) {
+  .holding-position .type-badge {
+    display: none;
+  }
+
+  .holding-position .holding-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .holding-position .holding-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.account-compact {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 2.5rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.account-compact-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-compact-figures {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.account-compact-figures strong {
+  font-size: 1.25rem;
 }
 
 .account-actions {

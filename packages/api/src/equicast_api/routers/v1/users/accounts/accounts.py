@@ -7,10 +7,15 @@ from equicast import AccountStore
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from equicast_api.routers.v1.ids import AccountId, UserId
-from equicast_api.schemas.v1 import AccountCreate, AccountResponse
+from equicast_api.routers.v1.users.accounts.holdings import Holdings
+from equicast_api.routers.v1.users.accounts.holdings import _response as _holding_response
+from equicast_api.routers.v1.users.accounts.pies import Pies
+from equicast_api.routers.v1.users.accounts.valuation import Valued
+from equicast_api.schemas.v1 import AccountCreate, AccountDetailResponse, AccountResponse
+from equicast_api.schemas.v1.users.accounts.accounts import AccountPieResponse, PiePositionResponse
 
 if TYPE_CHECKING:
-    from equicast import Account
+    from equicast import Account, HoldingStore, Valuer
 
 router = APIRouter(prefix="/users/{user_id}/accounts", tags=["accounts"])
 
@@ -39,7 +44,19 @@ def get_account_store() -> AccountStore:
 Accounts = Annotated[AccountStore, Depends(get_account_store)]
 
 
-def _response(account: Account) -> AccountResponse:
+def _response(
+    account: Account,
+    user_id: int | None = None,
+    holdings: HoldingStore | None = None,
+    valuer: Valuer | None = None,
+) -> AccountResponse:
+    """Describe the account, with its holdings' worth when the means to value them are given."""
+    from equicast import total_of
+
+    held = holdings.for_account(user_id, account.id) if holdings and valuer and user_id else []
+    if valuer:
+        valuer.warm(holding.ticker for holding in held)
+    total = total_of(valuer.value(holding) for holding in held) if valuer else None
     return AccountResponse(
         id=account.id,
         name=account.name,
@@ -47,13 +64,29 @@ def _response(account: Account) -> AccountResponse:
         account_type=account.account_type,
         vendor=account.vendor,
         icon=account.icon,
+        **(
+            {
+                "value": total.value,
+                "cost": total.cost,
+                "profit": total.profit,
+                "profit_pct": total.profit_pct,
+                "holdings_count": len(held),
+                "unpriced_count": sum(valuer.price(h.ticker) is None for h in held),
+            }
+            if total
+            else {}
+        ),
     )
 
 
 @router.get("", summary="List accounts")
-def list_accounts(user_id: UserId, accounts: Accounts) -> list[AccountResponse]:
-    """Return the user's accounts, oldest first."""
-    return [_response(account) for account in accounts.for_user(user_id)]
+def list_accounts(
+    user_id: UserId, accounts: Accounts, holdings: Holdings, valuer: Valued
+) -> list[AccountResponse]:
+    """Return the user's accounts, oldest first, with what their direct holdings are worth."""
+    return [
+        _response(account, user_id, holdings, valuer) for account in accounts.for_user(user_id)
+    ]
 
 
 @router.post(
@@ -80,14 +113,80 @@ def create_account(user_id: UserId, body: AccountCreate, accounts: Accounts) -> 
 
 
 @router.get("/{account_id}", summary="Get an account", responses=ACCOUNT_ERRORS)
-def get_account(user_id: UserId, account_id: AccountId, accounts: Accounts) -> AccountResponse:
-    """Return one of the user's accounts."""
-    from equicast import UnknownAccountError
+def get_account(
+    user_id: UserId,
+    account_id: AccountId,
+    accounts: Accounts,
+    holdings: Holdings,
+    pies: Pies,
+    valuer: Valued,
+) -> AccountDetailResponse:
+    """Return one account with its direct holdings and its pies (each with its holdings), valued.
+
+    The account's totals cover the direct holdings and the pies together.
+    """
+    from equicast import NotFoundError, UnknownAccountError, total_of
 
     try:
-        return _response(accounts.get(user_id, account_id))
-    except UnknownAccountError as exc:
+        account = accounts.get(user_id, account_id)
+        held = holdings.for_account(user_id, account_id)
+        pie_list = pies.for_account(user_id, account_id)
+        pie_holdings = {
+            pie.id: pies.holdings(user_id, account_id, pie.id) for pie in pie_list
+        }
+    except (UnknownAccountError, NotFoundError) as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    valuer.warm(
+        [h.ticker for h in held] + [p.symbol for items in pie_holdings.values() for p in items]
+    )
+    pie_responses: list[AccountPieResponse] = []
+    values = [valuer.value(holding) for holding in held]
+    for pie in pie_list:
+        positions = [
+            (item, valuer.position(item.symbol, item.quantity, item.average_price))
+            for item in pie_holdings[pie.id]
+        ]
+        total = total_of(valued for _, valued in positions)
+        values.extend(valued for _, valued in positions)
+        pie_responses.append(
+            AccountPieResponse(
+                id=pie.id,
+                name=pie.name,
+                description=pie.description,
+                icon=pie.icon,
+                value=total.value,
+                cost=total.cost,
+                profit=total.profit,
+                profit_pct=total.profit_pct,
+                holdings=[
+                    PiePositionResponse(
+                        symbol=item.symbol,
+                        quantity=item.quantity,
+                        average_price=item.average_price,
+                        price=valued.price,
+                        value=valued.value,
+                        profit=valued.profit,
+                        profit_pct=valued.profit_pct,
+                    )
+                    for item, valued in positions
+                ],
+            )
+        )
+    total = total_of(values)
+    base = _response(account)
+    return AccountDetailResponse(
+        **{
+            **base.model_dump(),
+            "value": total.value,
+            "cost": total.cost,
+            "profit": total.profit,
+            "profit_pct": total.profit_pct,
+            "holdings_count": len(held),
+            "unpriced_count": sum(v.price is None for v in values),
+        },
+        holdings=[_holding_response(holding, valuer) for holding in held],
+        pies=pie_responses,
+    )
 
 
 @router.put("/{account_id}", summary="Change an account", responses=UPDATE_ERRORS)

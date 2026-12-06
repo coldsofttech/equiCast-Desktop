@@ -26,6 +26,7 @@ export function Dashboard({ user, balancesHidden = false }) {
     );
   const [accounts, setAccounts] = useState(/** @type {Account[]} */ ([]));
   const [loadError, setLoadError] = useState('');
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let current = true;
@@ -35,6 +36,9 @@ export function Dashboard({ user, balancesHidden = false }) {
       })
       .catch((err) => {
         if (current) setLoadError(err.message);
+      })
+      .finally(() => {
+        if (current) setLoaded(true);
       });
     return () => {
       current = false;
@@ -70,7 +74,11 @@ export function Dashboard({ user, balancesHidden = false }) {
               {loadError}
             </p>
           )}
-          {accounts.length === 0 ? (
+          {!loaded ? (
+            <p className="muted" aria-busy="true">
+              Loading accounts…
+            </p>
+          ) : accounts.length === 0 ? (
             <EmptyState
               title="No accounts yet"
               description="Create an account to start tracking pies and holdings against it."

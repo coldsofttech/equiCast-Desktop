@@ -41,6 +41,16 @@ class UserStore(RecoveryMixin):
         """Return the GUID that names this user's cache folders, or ``None`` if there is no user."""
         return self._users.guid_of(user_id)
 
+    def currency(self, user_id: int) -> str:
+        """Return the user's default currency, or ``GBP`` if there is no such user."""
+        row = self._users.find_by_id(user_id)
+        return row.currency if row else "GBP"
+
+    def live_refresh_minutes(self, user_id: int) -> int:
+        """Return how often the user wants live prices refreshed, or 5 if there is no such user."""
+        row = self._users.find_by_id(user_id)
+        return row.live_refresh_minutes if row else 5
+
     def scope(self, user_id: int) -> Scope | None:
         """Return the Screener scope the user saved, or ``None`` if they never chose one."""
         from equicast_screener import Scope, ScopeRule

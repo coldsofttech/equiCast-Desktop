@@ -9,10 +9,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from equicast_api.routers.v1.ids import AccountId, UserId
 from equicast_api.routers.v1.market.common import icon_url
+from equicast_api.routers.v1.users.accounts.valuation import Valued
 from equicast_api.schemas.v1 import HoldingCreate, HoldingResponse
 
 if TYPE_CHECKING:
-    from equicast import Holding
+    from equicast import Holding, Valuer
 
 router = APIRouter(prefix="/users/{user_id}/accounts/{account_id}/holdings", tags=["holdings"])
 
@@ -35,7 +36,8 @@ def get_holding_store() -> HoldingStore:
 Holdings = Annotated[HoldingStore, Depends(get_holding_store)]
 
 
-def _response(holding: Holding) -> HoldingResponse:
+def _response(holding: Holding, valuer: Valuer) -> HoldingResponse:
+    valued = valuer.value(holding)
     return HoldingResponse(
         id=holding.id,
         ticker=holding.ticker,
@@ -46,18 +48,24 @@ def _response(holding: Holding) -> HoldingResponse:
         quantity=holding.quantity,
         average_price=holding.average_price,
         currency=holding.currency,
+        price=valued.price,
+        value=valued.value,
+        profit=valued.profit,
+        profit_pct=valued.profit_pct,
     )
 
 
 @router.get("", summary="List holdings", responses=ACCOUNT_ERRORS)
 def list_holdings(
-    user_id: UserId, account_id: AccountId, holdings: Holdings
+    user_id: UserId, account_id: AccountId, holdings: Holdings, valuer: Valued
 ) -> list[HoldingResponse]:
-    """Return the account's holdings, oldest first."""
+    """Return the account's holdings with their latest value and profit, oldest first."""
     from equicast import UnknownAccountError
 
     try:
-        return [_response(holding) for holding in holdings.for_account(user_id, account_id)]
+        held = holdings.for_account(user_id, account_id)
+        valuer.warm(holding.ticker for holding in held)
+        return [_response(holding, valuer) for holding in held]
     except UnknownAccountError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
@@ -69,7 +77,11 @@ def list_holdings(
     responses=CREATE_ERRORS,
 )
 def create_holding(
-    user_id: UserId, account_id: AccountId, body: HoldingCreate, holdings: Holdings
+    user_id: UserId,
+    account_id: AccountId,
+    body: HoldingCreate,
+    holdings: Holdings,
+    valuer: Valued,
 ) -> HoldingResponse:
     """Add a holding straight to the account. Refused if the account already holds the ticker."""
     from equicast import HoldingExistsError, UnknownAccountError
@@ -92,4 +104,4 @@ def create_holding(
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
-    return _response(holding)
+    return _response(holding, valuer)

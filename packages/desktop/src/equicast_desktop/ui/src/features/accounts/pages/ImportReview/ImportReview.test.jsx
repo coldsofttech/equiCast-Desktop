@@ -208,7 +208,13 @@ describe('ImportReview with a Trading 212 file', () => {
     await user.click(screen.getByRole('button', { name: 'Import 1 position' }));
 
     expect(screen.queryByRole('checkbox', { name: 'Import AAPL' })).not.toBeInTheDocument();
-    expect(accounts.commitImport).toHaveBeenCalledWith(1, 'abc', ['AAPL.MX'], { AAPL: 'AAPL.MX' }, {});
+    expect(accounts.commitImport).toHaveBeenCalledWith(
+      1,
+      'abc',
+      ['AAPL.MX'],
+      { AAPL: 'AAPL.MX' },
+      {},
+    );
   });
 
   it('cannot import while a symbol change is still being worked out', async () => {

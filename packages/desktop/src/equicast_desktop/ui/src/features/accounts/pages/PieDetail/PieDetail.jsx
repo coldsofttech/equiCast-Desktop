@@ -2,6 +2,7 @@ import './PieDetail.css';
 import { useEffect, useRef, useState } from 'react';
 import { BsBoxArrowInDown, BsBoxArrowUp, BsPencil } from 'react-icons/bs';
 import { Link, useParams } from 'react-router-dom';
+import { profitClass } from '../../../../utils/profit.js';
 import {
   exportFromPie,
   getAccount,
@@ -201,7 +202,7 @@ export function PieDetail({ user, balancesHidden = false }) {
           {accountName && <span className="chip">{accountName}</span>}
           <span className="pie-compact-figures">
             <strong>{balancesHidden ? hidden : money(value)}</strong>
-            <span className="muted">
+            <span className={profitClass(profit, 'muted')}>
               {balancesHidden ? '••••' : `${sign}${Math.abs(profitPct).toFixed(1)}%`}
             </span>
           </span>
@@ -260,10 +261,10 @@ export function PieDetail({ user, balancesHidden = false }) {
         </div>
         <div className="profile-card">
           <dt>Profit / loss</dt>
-          <dd className="account-summary-value">
+          <dd className={profitClass(profit, 'account-summary-value')}>
             {balancesHidden ? hidden : `${sign}${money(Math.abs(profit))}`}
           </dd>
-          <dd className="muted">
+          <dd className={profitClass(profit, 'muted')}>
             {balancesHidden ? '••••' : `${sign}${Math.abs(profitPct).toFixed(1)}%`}
           </dd>
         </div>
@@ -326,7 +327,7 @@ export function PieDetail({ user, balancesHidden = false }) {
                     holding.value === null ? '—' : balancesHidden ? hidden : money(holding.value)
                   }
                 >
-                  <span className="muted">
+                  <span className={profitClass(gain, 'muted')}>
                     {balancesHidden
                       ? '••••'
                       : `${gainSign}${money(Math.abs(gain))} (${gainSign}${Math.abs(gainPct).toFixed(1)}%)`}

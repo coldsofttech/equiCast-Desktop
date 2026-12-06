@@ -10,6 +10,8 @@
   --chip-bg: #1d2447;
   --warning: #f5a524;
   --warning-bg: rgba(245, 165, 36, 0.14);
+  --gain: #22c55e;
+  --loss: #ef4444;
   --radius: 14px;
   color-scheme: dark;
 }
@@ -26,6 +28,8 @@
   --chip-bg: #e6e9ff;
   --warning: #b45309;
   --warning-bg: rgba(180, 83, 9, 0.12);
+  --gain: #15803d;
+  --loss: #dc2626;
   color-scheme: light;
 }
 
@@ -79,4 +83,12 @@ input {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.gain {
+  color: var(--gain);
+}
+
+.loss {
+  color: var(--loss);
 }

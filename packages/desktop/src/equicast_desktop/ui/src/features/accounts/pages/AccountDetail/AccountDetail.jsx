@@ -1,13 +1,12 @@
 import './AccountDetail.css';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BsPencil, BsPlusLg, BsTrash, BsUpload } from 'react-icons/bs';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { profitClass } from '../../../../utils/profit.js';
 import {
   createHolding,
   createPie,
   getAccount,
-  listHoldings,
-  listPies,
   removeAccount,
   updateAccount,
 } from '../../../../api/accounts/index.js';
@@ -19,21 +18,28 @@ import { HoldingSearch } from '../../../../shared/components/HoldingSearch/Holdi
 import { HoldingCard } from '../../../../shared/components/HoldingCard/HoldingCard.jsx';
 import { ImportSourcePicker } from '../../components/ImportSourceSelect/ImportSourceSelect.jsx';
 import { useImportFile } from '../../hooks/useImportFile.js';
+import { useRefreshTick } from '../../hooks/useRefreshTick.js';
 import { PieForm } from '../../components/PieForm/PieForm.jsx';
+import { PageLoading } from '../../../../shared/components/PageLoading/PageLoading.jsx';
 import { Spotlight } from '../../../../shared/components/Spotlight/Spotlight.jsx';
 
 /**
- * @typedef {{ id: number, name: string, description: string, icon: string, account_type: string, vendor: string }} Account
- * @typedef {{ id: number, name: string, description: string, icon: string }} Pie
+ * @typedef {{ id: number, name: string, description: string, icon: string, account_type: string, vendor: string,
+ *   value: number, cost: number, profit: number, profit_pct: number }} Account
+ * @typedef {{ id: number, name: string, description: string, icon: string, value: number,
+ *   profit: number, profit_pct: number, holdings: PiePosition[] }} Pie
  * @typedef {{ id: number, ticker: string, name: string, instrument_type: string, icon_url: string,
- *   quantity: number, average_price: number }} Holding
+ *   quantity: number, average_price: number, price: number | null, value: number,
+ *   profit: number, profit_pct: number }} Holding
+ * @typedef {{ symbol: string, quantity: number, value: number, profit: number,
+ *   profit_pct: number }} PiePosition
  */
 
 /**
  * One investment account: its totals, its pies and holdings, and where to edit or delete it.
  *
  * @param {object} props
- * @param {{ id: number, currency?: string }} props.user
+ * @param {{ id: number, currency?: string, live_refresh_minutes?: number }} props.user
  * @param {boolean} [props.balancesHidden]
  */
 export function AccountDetail({ user, balancesHidden = false }) {
@@ -55,8 +61,14 @@ export function AccountDetail({ user, balancesHidden = false }) {
   const [holdings, setHoldings] = useState(/** @type {Holding[]} */ ([]));
   const [addingHolding, setAddingHolding] = useState(false);
   const importFile = useImportFile(user.id);
+  const tick = useRefreshTick(
+    user.live_refresh_minutes ?? 5,
+    !account || account.unpriced_count > 0 || holdings.some((holding) => holding.price == null),
+  );
   const [pies, setPies] = useState(/** @type {Pie[]} */ ([]));
   const [addingPie, setAddingPie] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const headingRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const closeEditor = useCallback(() => setEditing(false), []);
   const closePieForm = useCallback(() => setAddingPie(false), []);
   const closeHoldingForm = useCallback(() => setAddingHolding(false), []);
@@ -78,16 +90,12 @@ export function AccountDetail({ user, balancesHidden = false }) {
 
   useEffect(() => {
     let current = true;
-    Promise.all([
-      getAccount(user.id, accountId),
-      listHoldings(user.id, accountId),
-      listPies(user.id, accountId),
-    ])
-      .then(([item, items, pieItems]) => {
+    getAccount(user.id, accountId)
+      .then((item) => {
         if (!current) return;
         setAccount(item);
-        setHoldings(items);
-        setPies(pieItems);
+        setHoldings(item.holdings);
+        setPies(item.pies);
       })
       .catch((err) => {
         if (current) setLoadError(err instanceof Error ? err.message : String(err));
@@ -96,6 +104,33 @@ export function AccountDetail({ user, balancesHidden = false }) {
       current = false;
     };
   }, [user.id, accountId]);
+
+  // The API values the holdings, so asking again is all it takes to refresh them.
+  useEffect(() => {
+    if (tick === 0) return undefined;
+    let current = true;
+    getAccount(user.id, accountId)
+      .then((item) => {
+        if (!current) return;
+        setAccount(item);
+        setHoldings(item.holdings);
+        setPies(item.pies);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [tick, user.id, accountId]);
+
+  // Show the compact header once the page heading has scrolled out of view.
+  const loaded = account !== null;
+  useEffect(() => {
+    const node = headingRef.current;
+    if (!node) return undefined;
+    const observer = new IntersectionObserver(([entry]) => setCompact(!entry.isIntersecting));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loaded]);
 
   async function remove() {
     if (!account) return;
@@ -120,12 +155,35 @@ export function AccountDetail({ user, balancesHidden = false }) {
       </section>
     );
   }
-  if (!account) return <section className="profile" aria-busy="true" />;
+  if (!account) return <PageLoading label="Loading account…" />;
 
   const hidden = '••••••';
+  const pricing = account.unpriced_count > 0;
+  const totalSign = account.profit < 0 ? '-' : '+';
+  /** @param {number} profit @param {number} percent */
+  const profitText = (profit, percent) => {
+    const sign = profit < 0 ? '-' : '+';
+    return `${sign}${money(Math.abs(profit))} (${sign}${Math.abs(percent).toFixed(1)}%)`;
+  };
   return (
     <section className="profile" aria-labelledby="account-title">
-      <div className="page-heading">
+      {compact && (
+        <div className="account-compact">
+          <Icon name={account.icon} size={28} />
+          <span className="account-compact-name">{account.name}</span>
+          <span className="account-compact-figures">
+            <strong>{balancesHidden ? hidden : money(account.value)}</strong>
+            <span className={profitClass(pricing ? 0 : account.profit, 'muted')}>
+              {balancesHidden
+                ? '••••'
+                : pricing
+                  ? 'Loading…'
+                  : `${totalSign}${money(Math.abs(account.profit))} (${totalSign}${Math.abs(account.profit_pct).toFixed(1)}%)`}
+            </span>
+          </span>
+        </div>
+      )}
+      <div className="page-heading" ref={headingRef}>
         <div className="account-card-summary">
           <Icon name={account.icon} size={72} />
           <div>
@@ -179,13 +237,27 @@ export function AccountDetail({ user, balancesHidden = false }) {
       <dl className="account-summary">
         <div className="profile-card">
           <dt>Value</dt>
-          <dd className="account-summary-value">{balancesHidden ? hidden : money(0)}</dd>
-          <dd className="muted">Invested {balancesHidden ? hidden : money(0)}</dd>
+          <dd className="account-summary-value">
+            {balancesHidden ? hidden : money(account.value)}
+          </dd>
+          <dd className="muted">Invested {balancesHidden ? hidden : money(account.cost)}</dd>
         </div>
         <div className="profile-card">
           <dt>Profit / loss</dt>
-          <dd className="account-summary-value">{balancesHidden ? hidden : `+${money(0)}`}</dd>
-          <dd className="muted">{balancesHidden ? '••••' : '+0.0%'}</dd>
+          <dd className={profitClass(pricing ? 0 : account.profit, 'account-summary-value')}>
+            {balancesHidden
+              ? hidden
+              : pricing
+                ? 'Loading…'
+                : `${totalSign}${money(Math.abs(account.profit))}`}
+          </dd>
+          <dd className={profitClass(pricing ? 0 : account.profit, 'muted')}>
+            {balancesHidden
+              ? '••••'
+              : pricing
+                ? 'Loading…'
+                : `${totalSign}${Math.abs(account.profit_pct).toFixed(1)}%`}
+          </dd>
         </div>
         <div className="profile-card">
           <dt>Income / dividends</dt>
@@ -231,13 +303,20 @@ export function AccountDetail({ user, balancesHidden = false }) {
                         <strong>{pie.name}</strong>
                       </Link>
                     </span>
-                    {/* Pies cannot hold tickers yet, so every pie is empty and worth nothing. */}
-                    <span className="muted">0 holdings</span>
+                    <span className="muted">
+                      {pie.holdings.length === 1 ? '1 holding' : `${pie.holdings.length} holdings`}
+                      {pie.holdings.length > 0 &&
+                        `: ${pie.holdings.map((item) => item.symbol).join(', ')}`}
+                    </span>
                   </span>
                   <span className="holding-figures">
-                    <strong>{balancesHidden ? hidden : money(0)}</strong>
-                    <span className="muted">
-                      {balancesHidden ? '••••' : `+${money(0)} (+0.0%)`}
+                    <strong>{balancesHidden ? hidden : money(pie.value)}</strong>
+                    <span className={profitClass(pie.profit, 'muted')}>
+                      {balancesHidden
+                        ? '••••'
+                        : pie.holdings.some((item) => item.price == null)
+                          ? 'Loading…'
+                          : profitText(pie.profit, pie.profit_pct)}
                     </span>
                   </span>
                 </li>
@@ -270,8 +349,8 @@ export function AccountDetail({ user, balancesHidden = false }) {
           ) : (
             <ul className="holding-list">
               {holdings.map((holding) => {
-                // There are no live prices yet, so a holding is valued at what it cost.
-                const value = holding.quantity * holding.average_price;
+                // Until its live price arrives, a holding is valued at what it cost.
+                const { value, profit, profit_pct: percent } = holding;
                 return (
                   <HoldingCard
                     key={holding.id}
@@ -282,8 +361,12 @@ export function AccountDetail({ user, balancesHidden = false }) {
                     quantity={holding.quantity}
                     value={balancesHidden ? hidden : money(value)}
                   >
-                    <span className="muted">
-                      {balancesHidden ? '••••' : `+${money(0)} (+0.0%)`}
+                    <span className={profitClass(holding.price == null ? 0 : profit, 'muted')}>
+                      {balancesHidden
+                        ? '••••'
+                        : holding.price == null
+                          ? 'Loading…'
+                          : profitText(profit, percent)}
                     </span>
                   </HoldingCard>
                 );
@@ -349,12 +432,7 @@ export function AccountDetail({ user, balancesHidden = false }) {
             <button type="button" className="settings-delete" disabled={busy} onClick={remove}>
               Delete account
             </button>
-            <button
-              type="button"
-              className="button-outline"
-              data-autofocus
-              onClick={closeConfirm}
-            >
+            <button type="button" className="button-outline" data-autofocus onClick={closeConfirm}>
               Cancel
             </button>
           </div>

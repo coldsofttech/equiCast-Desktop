@@ -13,7 +13,7 @@ import { NewsCard } from '../../components/NewsCard/NewsCard.jsx';
 import { StatsCard } from '../../components/StatsCard/StatsCard.jsx';
 import { LivePrice } from '../../components/LivePrice/LivePrice.jsx';
 import { InstrumentGlyph } from '../../../../shared/components/InstrumentLabel/InstrumentLabel.jsx';
-import { LogoMark } from '../../../../shared/components/Logo/Logo.jsx';
+import { PageLoading } from '../../../../shared/components/PageLoading/PageLoading.jsx';
 import { useLiveQuote } from '../../../../api/instruments/index.js';
 
 /**
@@ -103,18 +103,7 @@ export function HoldingDetail({ user }) {
       </section>
     );
   }
-  if (!instrument) {
-    return (
-      <section className="profile" aria-busy="true">
-        <div className="holding-loading" role="status">
-          <span className="holding-spinner">
-            <LogoMark size={48} />
-          </span>
-          <span className="visually-hidden">Loading {symbol}…</span>
-        </div>
-      </section>
-    );
-  }
+  if (!instrument) return <PageLoading label={`Loading ${symbol}…`} />;
   const showGlyph = !instrument.icon_url || iconFailed;
 
   return (

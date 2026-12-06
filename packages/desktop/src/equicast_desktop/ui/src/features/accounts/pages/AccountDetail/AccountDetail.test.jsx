@@ -91,6 +91,13 @@ async function confirmDelete() {
 
 describe('AccountDetail', () => {
   beforeEach(() => {
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
     vi.resetAllMocks();
     api.getAccount.mockResolvedValue(account);
     api.listHoldings.mockResolvedValue([holding]);

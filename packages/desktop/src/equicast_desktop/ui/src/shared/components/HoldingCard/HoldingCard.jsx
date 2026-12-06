@@ -30,6 +30,11 @@ export function HoldingCard({
       <span className="holding-main">
         <span className="instrument-name">
           <InstrumentIcon url={iconUrl} symbol={ticker} type={instrumentType} />
+          <span className="muted holding-name">{name || ticker}</span>
+          <TypeBadge type={instrumentType} />
+        </span>
+        <span className="muted">
+          {quantity} {quantity === 1 ? 'share' : 'shares'} ·{' '}
           <Link
             className="holding-link"
             to={`/holdings/${encodeURIComponent(ticker)}`}
@@ -37,11 +42,6 @@ export function HoldingCard({
           >
             <strong>{ticker}</strong>
           </Link>
-          {name && <span className="muted">{name}</span>}
-          <TypeBadge type={instrumentType} />
-        </span>
-        <span className="muted">
-          {quantity} {quantity === 1 ? 'share' : 'shares'}
           {detail && <> · {detail}</>}
         </span>
       </span>

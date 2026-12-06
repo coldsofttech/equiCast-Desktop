@@ -6,6 +6,7 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- Holdings can be valued at the latest prices in the user's currency: value, profit or loss and its percentage, with prices quoted in pence or another currency converted.
 - A holding imported from an Average Price file records the day it was imported.
 - An Average Price import converts prices in another currency to your currency at the current exchange rate, including pence and other minor currencies, and keeps the rate on the holding.
 - `ImportStore.remap` and `commit` take `destinations` to import a symbol into a pie; the ledger records a `pie_id` (migration `0023`).
@@ -15,6 +16,7 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Fixed
 
+- Importing an average-price file in pence (`GBp`/`GBX`) or another currency saves the converted price, as the preview showed, instead of the file's original price.
 - A failed import no longer saves the ticker mappings it chose, and a saved import always keeps them.
 - Changing the transaction type is refused while any of the user's accounts, or a pie in one, holds shares.
 - A file of positions is refused when the user's transaction type is per transaction, and a trades preview notes when trades are folded into an average cost.

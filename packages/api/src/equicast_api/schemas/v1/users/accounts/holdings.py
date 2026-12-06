@@ -25,3 +25,11 @@ class HoldingResponse(BaseModel):
     currency: str = Field(
         default="", description="The instrument's currency, when an import recorded it."
     )
+    price: float | None = Field(
+        default=None, description="Latest price per unit in your currency; null if unknown."
+    )
+    value: float = Field(
+        default=0, description="Quantity x price in your currency; the cost while the price is unknown."
+    )
+    profit: float = Field(default=0, description="Value minus cost, in your currency.")
+    profit_pct: float = Field(default=0, description="Profit as a percentage of cost.")

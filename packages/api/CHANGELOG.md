@@ -6,6 +6,7 @@ All notable changes to `equicast-api` are documented here. The format follows [K
 
 ### Added
 
+- Holdings and accounts now include their latest price, value, profit or loss and profit %, in the user's currency.
 - An Average Price import preview converts prices to the user's currency at the current exchange rate and returns each position's currency, rate and original price.
 - Import preview, remap and commit take `destinations` (symbol to pie id) and the preview lists the account's `pies`.
 - A holding returns its `currency`, empty until an import records it.
@@ -28,3 +29,7 @@ All notable changes to `equicast-api` are documented here. The format follows [K
 - Requests need an API key unless authentication is switched off, and errors are reported as problem details.
 - Settings are read from `EQUICAST_API_*` environment variables or a `.env` file; an example is in `.env.example`.
 - Problems are written to the equiCast log files.
+
+### Changed
+
+- Getting one account returns its direct holdings and its pies (each with its holdings), all valued, and the account's totals include its pies.
