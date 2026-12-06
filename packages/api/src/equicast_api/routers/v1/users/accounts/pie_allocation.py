@@ -1,16 +1,24 @@
 """A pie's value spread across sectors, served under
 ``/api/v1/users/{user_id}/accounts/{account_id}/pies/{pie_id}``."""
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from equicast import SectorWeight, Weight, by_sector
+from equicast import SectorWeight, Weight, by_group, by_sector
 from fastapi import APIRouter, HTTPException, status
 
 from equicast_api.routers.v1.ids import AccountId, PieId, UserId
 from equicast_api.routers.v1.market.common import Market
 from equicast_api.routers.v1.users.accounts.pies import Pies
 from equicast_api.routers.v1.users.accounts.valuation import Valued
-from equicast_api.schemas.v1 import SectorAllocationResponse, SectorWeightResponse, WeightResponse
+from equicast_api.schemas.v1 import (
+    AllocationResponse,
+    SectorAllocationResponse,
+    SectorWeightResponse,
+    WeightResponse,
+)
+
+if TYPE_CHECKING:
+    from equicast import MarketSearch, PieStore, Valuer
 
 router = APIRouter(
     prefix="/users/{user_id}/accounts/{account_id}/pies/{pie_id}", tags=["pies"]
@@ -34,6 +42,23 @@ def _sector(sector: SectorWeight) -> SectorWeightResponse:
     )
 
 
+def _values(
+    user_id: int, account_id: int, pie_id: int, pies: "PieStore", valued: "Valuer"
+) -> dict[str, float]:
+    """Return what each priced holding of the pie is worth, in the user's currency."""
+    from equicast import NotFoundError
+
+    try:
+        holdings = pies.holdings(user_id, account_id, pie_id, valued.price)
+    except NotFoundError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return {h.symbol: h.value for h in holdings if h.value}
+
+
+def _response(weights: list[Weight]) -> AllocationResponse:
+    return AllocationResponse(total=sum(w.value for w in weights), items=[_weight(w) for w in weights])
+
+
 @router.get(
     "/sector-allocation", summary="Get a pie's sector allocation", responses=ERRORS
 )
@@ -50,14 +75,9 @@ def get_pie_sector_allocation(
     A holding with no known price is left out, and one the market has no sector for counts under
     `Other`. If the vendor cannot be reached, every holding counts under `Other`.
     """
-    from equicast import NotFoundError
     from equicast_market import MarketDataError
 
-    try:
-        holdings = pies.holdings(user_id, account_id, pie_id, valued.price)
-    except NotFoundError as exc:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    values = {h.symbol: h.value for h in holdings if h.value}
+    values = _values(user_id, account_id, pie_id, pies, valued)
     try:
         classes = {
             s.symbol: (s.sector, s.industry) for s in market.snapshots(list(values))
@@ -68,3 +88,80 @@ def get_pie_sector_allocation(
     return SectorAllocationResponse(
         total=sum(s.value for s in sectors), sectors=[_sector(s) for s in sectors]
     )
+
+
+@router.get("/asset-allocation", summary="Get a pie's asset allocation", responses=ERRORS)
+def get_pie_asset_allocation(
+    user_id: UserId,
+    account_id: AccountId,
+    pie_id: PieId,
+    pies: Pies,
+    market: Market,
+    valued: Valued,
+) -> AllocationResponse:
+    """Return the pie's current value spread across asset classes (stocks, ETFs, funds and so on).
+
+    A holding the market has no type for counts under `Unknown`.
+    """
+    from equicast import asset_class
+
+    values = _values(user_id, account_id, pie_id, pies, valued)
+    groups = {symbol: asset_class(_quote_type(market, symbol)) for symbol in values}
+    return _response(by_group(values, groups))
+
+
+@router.get("/market-cap-allocation", summary="Get a pie's market cap allocation", responses=ERRORS)
+def get_pie_market_cap_allocation(
+    user_id: UserId,
+    account_id: AccountId,
+    pie_id: PieId,
+    pies: Pies,
+    market: Market,
+    valued: Valued,
+) -> AllocationResponse:
+    """Return the pie's current value spread across market cap bands, largest company first.
+
+    A fund counts by its net assets. A holding with no known market cap counts under `Unknown`.
+    """
+    from equicast import cap_band, cap_bands
+    from equicast_market import MarketDataError
+
+    values = _values(user_id, account_id, pie_id, pies, valued)
+    try:
+        snapshots = market.snapshots(list(values))
+    except (MarketDataError, ValueError):
+        snapshots = []
+    rates: dict[str, float | None] = {}
+    groups: dict[str, str] = {}
+    for snapshot in snapshots:
+        usd = _usd(market, snapshot.currency or valued.currency, rates)
+        cap = snapshot.market_cap
+        groups[snapshot.symbol] = cap_band(cap * usd if cap is not None and usd else None)
+    return _response(by_group(values, groups, cap_bands()))
+
+
+def _quote_type(market: "MarketSearch", symbol: str) -> str:
+    from equicast_market import MarketDataError
+
+    try:
+        details = market.details(symbol)
+    except (MarketDataError, ValueError):
+        return ""
+    return details.quote_type if details else ""
+
+
+def _usd(market: "MarketSearch", currency: str, rates: dict[str, float | None]) -> float | None:
+    """Return how many US dollars one main unit of the currency buys, or ``None`` if unknown."""
+    from equicast.imports import split_currency
+    from equicast_market import MarketDataError
+
+    major = split_currency(currency)[0]
+    if major == "USD":
+        return 1.0
+    if major not in rates:
+        try:
+            quote = market.quote(f"{major}USD=X")
+        except (MarketDataError, ValueError):
+            quote = None
+        rates[major] = quote.price if quote else None
+    return rates[major]

@@ -15,6 +15,25 @@ CURRENCY = "Currency"
 FUTURE = "Future"
 CRYPTOCURRENCY = "Cryptocurrency"
 
+[asset_class_names]
+EQUITY = "Stocks"
+ETF = "ETFs"
+MUTUALFUND = "Funds"
+INDEX = "Indexes"
+CURRENCY = "Currencies"
+FUTURE = "Futures"
+CRYPTOCURRENCY = "Crypto"
+
+# Market cap bands in US dollars, largest first; a cap at or above `min` is in the band.
+[market_cap_bands]
+bands = [
+    { name = "Mega cap", min = 200000000000 },
+    { name = "Large cap", min = 10000000000 },
+    { name = "Mid cap", min = 2000000000 },
+    { name = "Small cap", min = 300000000 },
+    { name = "Micro cap", min = 0 },
+]
+
 [news_days]
 types = [
     { days = 7, name = "Last 7 days" },

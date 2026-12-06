@@ -1,0 +1,6 @@
+.pie-allocations__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 0 1.5rem;
+  align-items: start;
+}

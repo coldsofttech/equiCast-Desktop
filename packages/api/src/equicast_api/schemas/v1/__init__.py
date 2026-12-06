@@ -93,6 +93,7 @@ if TYPE_CHECKING:
         ImportTradeResponse,
     )
     from equicast_api.schemas.v1.users.accounts.allocation import (
+        AllocationResponse,
         SectorAllocationResponse,
         SectorWeightResponse,
         WeightResponse,
@@ -231,6 +232,7 @@ _EXPORTS = {
         "ImportTradeResponse",
     ),
     "equicast_api.schemas.v1.users.accounts.allocation": (
+        "AllocationResponse",
         "SectorAllocationResponse",
         "SectorWeightResponse",
         "WeightResponse",
@@ -313,6 +315,7 @@ __all__ = [
     "PieHistoryResponse",
     "PieHoldingResponse",
     "PieIntradayResponse",
+    "AllocationResponse",
     "SectorAllocationResponse",
     "SectorWeightResponse",
     "WeightResponse",

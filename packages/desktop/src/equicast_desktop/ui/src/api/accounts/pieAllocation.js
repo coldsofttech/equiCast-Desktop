@@ -15,3 +15,27 @@ import { request } from '../core/api.js';
  */
 export const getPieSectorAllocation = (userId, accountId, pieId) =>
   request(`/users/${userId}/accounts/${accountId}/pies/${pieId}/sector-allocation`);
+
+/**
+ * @typedef {{total: number, items: Weight[]}} Allocation
+ */
+
+/**
+ * The pie's current value spread across asset classes (stocks, ETFs, funds and so on).
+ * @param {number} userId
+ * @param {number} accountId
+ * @param {number} pieId
+ * @returns {Promise<Allocation>}
+ */
+export const getPieAssetAllocation = (userId, accountId, pieId) =>
+  request(`/users/${userId}/accounts/${accountId}/pies/${pieId}/asset-allocation`);
+
+/**
+ * The pie's current value spread across market cap bands, largest company first.
+ * @param {number} userId
+ * @param {number} accountId
+ * @param {number} pieId
+ * @returns {Promise<Allocation>}
+ */
+export const getPieMarketCapAllocation = (userId, accountId, pieId) =>
+  request(`/users/${userId}/accounts/${accountId}/pies/${pieId}/market-cap-allocation`);

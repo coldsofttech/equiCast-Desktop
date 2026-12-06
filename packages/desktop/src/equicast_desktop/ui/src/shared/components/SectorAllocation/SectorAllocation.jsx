@@ -40,15 +40,16 @@ function Row({ name, percent, selected = false, light = false, onSelect }) {
 }
 
 /**
- * A card of bars showing each sector's share of a total; clicking one lists its industries.
- * Shared by anything that has sectors with industries, such as a pie or an account.
+ * A card of bars showing each group's share of a total, such as sectors, asset classes or market
+ * cap bands. A group with industries can be clicked to list them. Shared by a pie and an account.
  * @param {object} props
- * @param {{name: string, percent: number, industries: {name: string, percent: number}[]}[]} props.sectors
- *   Largest first.
+ * @param {{name: string, percent: number, industries?: {name: string, percent: number}[]}[]} props.sectors
+ *   In the order to show them.
  * @param {string} [props.title]
  */
 export function SectorAllocation({ sectors, title = 'Sector allocation' }) {
   const [selected, setSelected] = useState('');
+  const drill = sectors.some((sector) => sector.industries?.length);
   const open = sectors.find((sector) => sector.name === selected);
   return (
     <section className="sector-allocation profile-card" aria-label={title}>
@@ -61,11 +62,11 @@ export function SectorAllocation({ sectors, title = 'Sector allocation' }) {
               name={sector.name}
               percent={sector.percent}
               selected={sector.name === selected}
-              onSelect={() => setSelected(sector.name === selected ? '' : sector.name)}
+              onSelect={drill ? () => setSelected(sector.name === selected ? '' : sector.name) : undefined}
             />
           ))}
         </div>
-        {open ? (
+        {!drill ? null : open ? (
           <div className="sector-allocation__rows sector-allocation__industries">
             <p className="sector-allocation__hint">{open.name} industries</p>
             {open.industries.map((industry) => (

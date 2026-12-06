@@ -6,6 +6,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- A pie page shows Asset allocation and Market cap allocation cards side by side beneath Sector allocation.
 - A pie page shows a Sector allocation card beneath Holdings; click a sector to see its industries.
 - A pie page shows a chart of its value over time against what you invested, with the same periods as a stock's chart, and can be compared with another pie.
 - The Transactions section can be filtered to buys or sells and sorted by any column, and shows the shares held after each trade and the profit or loss a sell realised.

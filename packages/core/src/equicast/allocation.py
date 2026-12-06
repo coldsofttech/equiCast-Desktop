@@ -53,3 +53,26 @@ def by_sector(
         SectorWeight(w.name, w.value, w.percent, _weights(sectors[w.name], w.value))
         for w in ranked
     ]
+
+
+def by_group(
+    values: dict[str, float], groups: dict[str, str], order: list[str] | None = None
+) -> list[Weight]:
+    """Return each group's share of the total value, largest first.
+
+    ``groups`` maps a symbol to its group; a symbol with none counts under ``Other``. With
+    ``order``, the groups it names come first in that order and the rest follow by size.
+    """
+    totals: dict[str, float] = {}
+    for symbol, value in values.items():
+        if value > 0:
+            name = groups.get(symbol) or OTHER
+            totals[name] = totals.get(name, 0.0) + value
+    whole = sum(totals.values())
+    if whole <= 0:
+        return []
+    ranked = _weights(totals, whole)
+    if order is None:
+        return ranked
+    rank = {name: i for i, name in enumerate(order)}
+    return sorted(ranked, key=lambda w: rank.get(w.name, len(rank)))

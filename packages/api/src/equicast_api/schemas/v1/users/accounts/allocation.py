@@ -11,6 +11,13 @@ class WeightResponse(BaseModel):
     percent: float = Field(description="Its share of the total, from 0 to 100.", examples=[100.0])
 
 
+class AllocationResponse(BaseModel):
+    """The total value spread across groups, such as asset classes or market cap bands."""
+
+    total: float = Field(description="What everything counted is worth, in the user's currency.", examples=[532.77])
+    items: list[WeightResponse] = Field(description="Each group, in the order it is shown.")
+
+
 class SectorWeightResponse(WeightResponse):
     """A sector's slice, with the industries inside it."""
 

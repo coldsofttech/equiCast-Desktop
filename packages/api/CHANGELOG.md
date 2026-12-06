@@ -10,6 +10,7 @@ All notable changes to `equicast-api` are documented here. The format follows [K
 
 ### Added
 
+- A pie's asset allocation and market cap allocation are available, weighted by current value.
 - A pie's sector allocation is available, with each sector's industries, weighted by current value.
 - A pie's value and invested amount over time are available, daily or intraday, in your currency.
 - Listing a holding's transactions accepts `side`, `sort` and `ascending`, and each trade reports the shares held after it and a sell's realised profit or loss.

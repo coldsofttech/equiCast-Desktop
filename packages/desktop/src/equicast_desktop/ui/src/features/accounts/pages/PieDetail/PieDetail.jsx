@@ -31,7 +31,7 @@ import {
 } from '../../utils/sortHoldings.js';
 import { EmptyState } from '../../../../shared/components/EmptyState/EmptyState.jsx';
 import { HoldingCard } from '../../../../shared/components/HoldingCard/HoldingCard.jsx';
-import { PieSectorAllocation } from '../../components/PieSectorAllocation/PieSectorAllocation.jsx';
+import { PieAllocations } from '../../components/PieAllocations/PieAllocations.jsx';
 import { PieValueChart } from '../../components/PieValueChart/PieValueChart.jsx';
 
 /**
@@ -408,7 +408,7 @@ export function PieDetail({ user, balancesHidden = false }) {
         )}
       </section>
 
-      <PieSectorAllocation user={user} accountId={accountId} pieId={pieId} refreshKey={holdings} />
+      <PieAllocations user={user} accountId={accountId} pieId={pieId} refreshKey={holdings} />
 
       <Drawer
         open={moving !== null}
