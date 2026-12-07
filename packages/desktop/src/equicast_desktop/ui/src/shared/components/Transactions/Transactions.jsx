@@ -1,8 +1,13 @@
 import './Transactions.css';
-import '../../../screener/components/ScreenerResults/ScreenerResults.css';
+import '../../../features/screener/components/ScreenerResults/ScreenerResults.css';
 import { useState } from 'react';
-import { addTransaction, changeTransaction, deleteTransaction } from '../../../../api/accounts/index.js';
-import { Spotlight } from '../../../../shared/components/Spotlight/Spotlight.jsx';
+import {
+  addTransaction,
+  changeTransaction,
+  createHolding,
+  deleteTransaction,
+} from '../../../api/accounts/index.js';
+import { Spotlight } from '../Spotlight/Spotlight.jsx';
 import { TransactionFilter } from './TransactionFilter.jsx';
 import { TransactionForm } from './TransactionForm.jsx';
 import { TransactionHead } from './TransactionHead.jsx';
@@ -10,11 +15,16 @@ import { TransactionRow } from './TransactionRow.jsx';
 import { PAGE_SIZE, useTransactions } from './useTransactions.js';
 
 /**
- * The trades of a holding in the chosen account, five at a time, with add, edit and delete.
+ * The trades of a holding in the chosen account, or of every holding in an account or a pie when
+ * `symbol` is left out, five at a time, with add, edit and delete.
  * @param {object} props
  * @param {number | undefined} props.userId
  * @param {number | undefined} props.accountId
- * @param {string} props.symbol
+ * @param {string} [props.symbol] The holding; leave out to list every holding.
+ * @param {number} [props.pieId] Limits the list to this pie, and adds trades to it.
+ * @param {{ symbol: string, currency?: string }[]} [props.choices] The holdings a trade can be added to, when there is no `symbol`.
+ * @param {string[]} [props.held] The tickers the account already holds; a trade in any other one adds it as a holding.
+ * @param {{ id: number, name: string }[]} [props.pies] Lets a trade added to an account go in one of its pies.
  * @param {string} props.currency The user's currency.
  * @param {string} [props.marketCurrency] The instrument's currency.
  * @param {boolean} [props.balancesHidden]
@@ -24,17 +34,17 @@ export function Transactions({
   userId,
   accountId,
   symbol,
+  pieId,
+  choices,
+  held = [],
+  pies,
   currency,
   marketCurrency = '',
   balancesHidden = false,
   onChanged,
 }) {
   const { items, total, error, loading, page, setPage, side, filterSide, sort, sortBy, reload } =
-    useTransactions(
-      userId,
-      accountId,
-      symbol,
-    );
+    useTransactions(userId, accountId, symbol, pieId);
   const [editing, setEditing] = useState(
     /** @type {import('./useTransactions.js').Transaction | 'new' | null} */ (null),
   );
@@ -46,23 +56,36 @@ export function Transactions({
   if (userId === undefined || accountId === undefined) return null;
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const showPie = items.some((trade) => trade.pie_id !== 0);
+  const showPie = !pieId && items.some((trade) => trade.pie_id !== 0);
+  const showTicker = !symbol;
   const done = () => {
     setEditing(null);
     reload();
     onChanged();
   };
-  /** @param {import('../../../../api/accounts/transactions.js').TransactionValues} values */
-  const save = async (values) => {
-    if (editing === 'new') await addTransaction(userId, accountId, symbol, values);
-    else if (editing) await changeTransaction(userId, accountId, symbol, editing.id, values);
+  /** @param {import('../../../api/accounts/transactions.js').TransactionValues} values */
+  const save = async (values, picked, found) => {
+    if (editing === 'new') {
+      if (found && !held.some((ticker) => ticker.toUpperCase() === picked.toUpperCase())) {
+        await createHolding(userId, accountId, {
+          ticker: found.symbol,
+          name: found.name,
+          exchange: found.exchange,
+          instrument_type: found.instrument_type,
+          website: found.website,
+        });
+      }
+      await addTransaction(userId, accountId, picked, pieId ? { ...values, pie_id: pieId } : values);
+    } else if (editing) {
+      await changeTransaction(userId, accountId, editing.ticker ?? picked, editing.id, values);
+    }
     done();
   };
   const remove = async () => {
     if (!deleting) return;
     setBusy(true);
     try {
-      await deleteTransaction(userId, accountId, symbol, deleting.id);
+      await deleteTransaction(userId, accountId, deleting.ticker ?? symbol, deleting.id);
       setDeleting(null);
       setDeleteError('');
       reload();
@@ -84,7 +107,12 @@ export function Transactions({
         <h2 id="transactions-title" className="cagr-title">
           Transactions
         </h2>
-        <button type="button" className="link-button stats-toggle" onClick={() => setEditing('new')}>
+        <button
+          type="button"
+          className="link-button stats-toggle"
+          disabled={!symbol && !choices}
+          onClick={() => setEditing('new')}
+        >
           Add transaction
         </button>
       </div>
@@ -101,7 +129,7 @@ export function Transactions({
       {items.length > 0 && (
         <div className="owned-shares-scroll">
           <table className="owned-shares-table" aria-label="Transactions">
-            <TransactionHead showPie={showPie} sort={sort} onSort={sortBy} />
+            <TransactionHead showPie={showPie} showTicker={showTicker} sort={sort} onSort={sortBy} />
             <tbody>
               {items.map((trade) => (
                 <TransactionRow
@@ -109,6 +137,7 @@ export function Transactions({
                   trade={trade}
                   userCurrency={currency}
                   showPie={showPie}
+                  showTicker={showTicker}
                   hidden={balancesHidden}
                   onEdit={() => setEditing(trade)}
                   onDelete={() => setDeleting(trade)}
@@ -143,6 +172,8 @@ export function Transactions({
             <TransactionForm
               trade={editing === 'new' ? null : editing}
               symbol={symbol}
+              choices={symbol ? undefined : choices}
+              pies={symbol || pieId ? undefined : pies}
               currency={marketCurrency}
               userCurrency={currency}
               onSubmit={save}
@@ -156,7 +187,7 @@ export function Transactions({
           <p>
             This removes the {deleting?.side === 'BUY' ? 'buy' : 'sell'} of{' '}
             <strong>
-              {deleting?.quantity} {symbol}
+              {deleting?.quantity} {deleting?.ticker ?? symbol}
             </strong>{' '}
             and works out the holding again. A copy is kept for audit.
           </p>

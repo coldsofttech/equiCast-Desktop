@@ -15,7 +15,7 @@ import { CompactFigures } from '../../components/CompactFigures/CompactFigures.j
 import { HoldingSummary } from '../../components/HoldingSummary/HoldingSummary.jsx';
 import { IsinCard } from '../../components/IsinCard/IsinCard.jsx';
 import { OwnedShares } from '../../components/OwnedShares/OwnedShares.jsx';
-import { Transactions } from '../../components/Transactions/Transactions.jsx';
+import { Transactions } from '../../../../shared/components/Transactions/Transactions.jsx';
 import { NewsCard } from '../../components/NewsCard/NewsCard.jsx';
 import { StatsCard } from '../../components/StatsCard/StatsCard.jsx';
 import { LivePrice } from '../../components/LivePrice/LivePrice.jsx';

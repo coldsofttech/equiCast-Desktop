@@ -13,6 +13,7 @@ from equicast_api.routers.v1.users.accounts import (
     pie_allocation,
     pie_history,
     pies,
+    scope_transactions,
     transactions,
 )
 
@@ -24,6 +25,7 @@ router.include_router(logs.router)
 router.include_router(accounts.router)
 router.include_router(holdings.router)
 router.include_router(transactions.router)
+router.include_router(scope_transactions.router)
 router.include_router(imports.router)
 router.include_router(isin.router)
 router.include_router(ticker_mappings.router)

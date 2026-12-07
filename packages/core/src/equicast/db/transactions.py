@@ -77,29 +77,33 @@ class TransactionRepository(TransactionLedger):
     def page(
         self,
         account_id: int,
-        ticker: str,
+        ticker: str | None,
         limit: int,
         offset: int,
         side: str | None = None,
         sort: str = "date",
         ascending: bool = False,
+        pie_id: int | None = None,
     ) -> tuple[int, list[TradeRow]]:
-        """Return the trade count and one page of them, pies included, newest first by default."""
+        """Return the trade count and one page of them, pies included, newest first by default.
+
+        ``ticker`` limits the trades to one holding (``None`` for all) and ``pie_id`` to one pie.
+        """
         from sqlalchemy import select
 
         from equicast.db.models import TransactionEditTable, TransactionTable
 
         with self._database.session() as session:
             names = self._pie_names(session, account_id)
-            live = list(
-                session.scalars(
-                    select(TransactionTable).where(
-                        TransactionTable.account_id == account_id,
-                        TransactionTable.ticker == ticker,
-                        TransactionTable.deleted_at.is_(None),
-                    )
-                )
+            query = select(TransactionTable).where(
+                TransactionTable.account_id == account_id,
+                TransactionTable.deleted_at.is_(None),
             )
+            if ticker is not None:
+                query = query.where(TransactionTable.ticker == ticker)
+            if pie_id is not None:
+                query = query.where(TransactionTable.pie_id == pie_id)
+            live = list(session.scalars(query))
             originals: dict[int, TradeOriginal] = {}
             for edit in session.scalars(
                 select(TransactionEditTable)
@@ -128,9 +132,16 @@ class TransactionRepository(TransactionLedger):
                 )
                 for t in live
             ]
-            rows += self._openings(session, account_id, ticker, names, {t.pie_id for t in live})
+            rows += self._openings(
+                session, account_id, ticker, names, {(t.ticker, t.pie_id) for t in live}, pie_id
+            )
         rows = arrange(annotate(rows), side, sort, ascending)
         return len(rows), rows[offset : offset + limit]
+
+    def pie_names(self, account_id: int) -> dict[int, str]:
+        """Return the names of the account's pies by id."""
+        with self._database.session() as session:
+            return self._pie_names(session, account_id)
 
     def add(self, account_id: int, ticker: str, pie_id: int, change: Change, now: str) -> int:
         """Record a trade and bring the holding up to date; return the new trade's id.

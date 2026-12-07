@@ -5,7 +5,7 @@ import { deleteHolding } from '../../../../api/accounts/index.js';
 import { Spotlight } from '../../../../shared/components/Spotlight/Spotlight.jsx';
 import { formatPrice } from '../../../../utils/format.js';
 import { sortRows, totalsOf } from './ownedShares.js';
-import { SortHead } from './SortHead.jsx';
+import { SortHead } from '../../../../shared/components/SortHead/SortHead.jsx';
 
 const HIDDEN = '••••••';
 const APPROXIMATE = "Worked out at today's exchange rate, not the rate when it was bought.";

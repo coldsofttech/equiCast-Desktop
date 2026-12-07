@@ -7,6 +7,7 @@ import { pieStats, pieSummaryItems } from '../../utils/pieSummary.js';
 import '../AccountDetail/AccountDetail.css';
 import './PieDetail.css';
 import { useEffect, useRef, useState } from 'react';
+import { Transactions } from '../../../../shared/components/Transactions/Transactions.jsx';
 import { BsBoxArrowInDown, BsBoxArrowUp, BsPencil } from 'react-icons/bs';
 import { Link, useParams } from 'react-router-dom';
 import { profitClass } from '../../../../utils/profit.js';
@@ -82,6 +83,7 @@ export function PieDetail({ user, balancesHidden = false }) {
   );
   const [loadError, setLoadError] = useState('');
   const [editing, setEditing] = useState(false);
+  const [version, setVersion] = useState(0);
   const [moving, setMoving] = useState(/** @type {'import' | 'export' | null} */ (null));
   const [moveOptions, setMoveOptions] = useState(
     /** @type {{ symbol: string, quantity: number }[]} */ ([]),
@@ -135,7 +137,7 @@ export function PieDetail({ user, balancesHidden = false }) {
     return () => {
       current = false;
     };
-  }, [user.id, accountId, pieId]);
+  }, [user.id, accountId, pieId, version]);
 
   // Holdings the account does not hold have no details yet (including ones just allocated): look
   // each one up once, retrying, since the market can be slow the first time it sees a symbol.
@@ -402,6 +404,18 @@ export function PieDetail({ user, balancesHidden = false }) {
         holdings={holdings}
         instruments={instruments}
         money={money}
+      />
+
+      <Transactions
+        key={pieId}
+        userId={user.id}
+        accountId={accountId}
+        pieId={pieId}
+        choices={holdings.map((item) => ({ symbol: item.symbol }))}
+        held={Object.keys(instruments)}
+        currency={currency}
+        balancesHidden={balancesHidden}
+        onChanged={() => setVersion((was) => was + 1)}
       />
 
       <Drawer

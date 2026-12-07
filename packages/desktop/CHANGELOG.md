@@ -6,6 +6,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- A pie and an account page show a Transactions card beneath the Holdings heatmap, listing the trades of all their holdings with filters, edit and delete, and **Add transaction** searches for the holding, including one you do not hold yet (and, on an account, picks the pie).
 - An account page now matches a pie's: a header with today's change, an updated summary row and highlights (pies and direct holdings, best and worst holding and pie, largest weight, realised and unrealised profit), a value chart comparable with other accounts, sector, asset and market cap allocation, a CAGR card and a Holdings heatmap.
 - A pie page header now matches a holding's: it shows how many holdings the pie has, today's change, and Holdings and Today figures, with its best and worst holding, largest weight and realised and unrealised profit beneath.
 - A pie page shows a Holdings heatmap beneath the CAGR card, with tiles sized by value and coloured by total return, and small holdings grouped as Other.
@@ -37,6 +38,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 ### Fixed
 
 - Adding a pie no longer shows "Something went wrong".
+- **Add transaction** on an account page now asks for the exchange rate when the holding trades in another currency, such as NVDA in USD.
 
 ### Added
 

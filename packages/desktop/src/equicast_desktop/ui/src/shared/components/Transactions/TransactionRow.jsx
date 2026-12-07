@@ -1,5 +1,5 @@
 import { BsBagDash, BsBagPlus, BsPencil, BsTrash } from 'react-icons/bs';
-import { formatPrice } from '../../../../utils/format.js';
+import { formatPrice } from '../../../utils/format.js';
 import { needsRate } from './TransactionForm.jsx';
 
 const HIDDEN = '••••••';
@@ -26,15 +26,24 @@ function wasText(trade, currency) {
  * @param {import('./useTransactions.js').Transaction} props.trade
  * @param {string} props.userCurrency
  * @param {boolean} props.showPie Whether the table has a pie column.
+ * @param {boolean} [props.showTicker] Whether the table has a holding column.
  * @param {boolean} props.hidden Whether balances are hidden.
  * @param {() => void} props.onEdit
  * @param {() => void} props.onDelete
  */
-export function TransactionRow({ trade, userCurrency, showPie, hidden, onEdit, onDelete }) {
+export function TransactionRow({
+  trade,
+  userCurrency,
+  showPie,
+  showTicker = false,
+  hidden,
+  onEdit,
+  onDelete,
+}) {
   const buy = trade.side === 'BUY';
   const Icon = buy ? BsBagPlus : BsBagDash;
   const mask = (/** @type {string} */ text) => (hidden ? HIDDEN : text);
-  const label = `${buy ? 'Buy' : 'Sell'} ${day(trade.trade_date)}`;
+  const label = `${buy ? 'Buy' : 'Sell'}${showTicker ? ` ${trade.ticker}` : ''} ${day(trade.trade_date)}`;
   const rated = needsRate(trade.currency, userCurrency) && trade.fx_rate;
   return (
     <tr>
@@ -58,6 +67,7 @@ export function TransactionRow({ trade, userCurrency, showPie, hidden, onEdit, o
           <Icon aria-hidden="true" /> {buy ? 'Buy' : 'Sell'}
         </span>
       </td>
+      {showTicker && <td>{trade.ticker}</td>}
       {showPie && <td>{trade.pie_id ? <span className="chip">{trade.pie_name}</span> : '—'}</td>}
       <td className="num">{mask(String(trade.quantity))}</td>
       <td className="num">{mask(String(trade.balance))}</td>

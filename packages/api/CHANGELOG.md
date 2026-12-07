@@ -4,6 +4,10 @@ All notable changes to `equicast-api` are documented here. The format follows [K
 
 ## [Unreleased]
 
+### Added
+
+- Endpoints list the transactions of every holding in an account and in a pie.
+
 ### Fixed
 
 - A pie's holdings are valued in the user's currency, so a holding quoted in pence is no longer inflated 100 times.

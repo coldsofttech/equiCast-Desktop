@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { listTransactions } from '../../../../api/accounts/index.js';
+import { listScopeTransactions, listTransactions } from '../../../api/accounts/index.js';
 
 export const PAGE_SIZE = 5;
 
@@ -12,12 +12,14 @@ export const PAGE_SIZE = 5;
  */
 
 /**
- * One page at a time of a holding's trades in an account, filtered by side and sorted.
+ * One page at a time of a holding's trades in an account, or of every holding in the account (or
+ * in `pieId`) when there is no `symbol`, filtered by side and sorted.
  * @param {number | undefined} userId
  * @param {number | undefined} accountId
- * @param {string} symbol
+ * @param {string} [symbol]
+ * @param {number} [pieId]
  */
-export function useTransactions(userId, accountId, symbol) {
+export function useTransactions(userId, accountId, symbol, pieId) {
   const [page, setPage] = useState(1);
   const [side, setSide] = useState('');
   const [sort, setSort] = useState({ key: 'date', ascending: false });
@@ -27,18 +29,16 @@ export function useTransactions(userId, accountId, symbol) {
       null
     ),
   );
-  const key = `${userId}|${accountId}|${symbol}|${page}|${side}|${sort.key}|${sort.ascending}|${version}`;
+  const key = `${userId}|${accountId}|${symbol}|${pieId}|${page}|${side}|${sort.key}|${sort.ascending}|${version}`;
 
   useEffect(() => {
     if (userId === undefined || accountId === undefined) return undefined;
     let active = true;
-    listTransactions(userId, accountId, symbol, {
-      page,
-      size: PAGE_SIZE,
-      side,
-      sort: sort.key,
-      ascending: sort.ascending,
-    })
+    const query = { page, size: PAGE_SIZE, side, sort: sort.key, ascending: sort.ascending };
+    (symbol
+      ? listTransactions(userId, accountId, symbol, query)
+      : listScopeTransactions(userId, accountId, pieId ?? null, query)
+    )
       .then((result) => {
         if (!active) return;
         // Deleting the last row of a page leaves it empty: step back to the one before.
@@ -49,7 +49,7 @@ export function useTransactions(userId, accountId, symbol) {
     return () => {
       active = false;
     };
-  }, [userId, accountId, symbol, page, side, sort, key]);
+  }, [userId, accountId, symbol, pieId, page, side, sort, key]);
 
   /** @param {string} next */
   const filterSide = useCallback((next) => {

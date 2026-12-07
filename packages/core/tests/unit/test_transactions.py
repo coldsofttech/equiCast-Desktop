@@ -104,3 +104,16 @@ def test_balance_and_realised_profit_follow_the_trades(world: World) -> None:
     )
     assert [t.balance for t in by_balance.items] == [10, 15, 20]
     assert by_balance.items[0].realised is None
+
+
+def test_an_account_lists_the_trades_of_every_holding(world: World) -> None:
+    world.holdings.add(world.user, world.account, "MSFT", quantity=4, average_price=50)
+    world.trades.add(world.user, world.account, "AAPL", "2024-01-02", "BUY", 10, 120)
+    found = world.trades.for_scope(world.user, world.account)
+    assert found.total == 3
+    assert {(t.ticker, t.balance) for t in found.items} == {("AAPL", 10), ("AAPL", 20), ("MSFT", 4)}
+
+
+def test_an_unknown_pie_is_not_found(world: World) -> None:
+    with pytest.raises(NotFoundError):
+        world.trades.for_scope(world.user, world.account, pie_id=999)

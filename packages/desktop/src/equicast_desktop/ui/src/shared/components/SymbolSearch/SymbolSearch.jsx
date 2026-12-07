@@ -12,7 +12,8 @@ import { InstrumentLabel } from '../InstrumentLabel/InstrumentLabel.jsx';
  *
  * @param {object} props
  * @param {string} props.value
- * @param {(symbol: string) => void} props.onChange Called as the user types and when one is picked.
+ * @param {(symbol: string, item?: SearchItem) => void} props.onChange Called as the user types, and
+ *   with the result too when one is picked.
  * @param {string} props.label Accessible name of the box.
  * @param {string} [props.fallbackQuery] What to search for when the box is empty.
  * @param {string} [props.placeholder]
@@ -48,7 +49,7 @@ export function SymbolSearch({
 
   /** @param {SearchItem} item */
   function choose(item) {
-    onChange(item.symbol);
+    onChange(item.symbol, item);
     setResults(null);
   }
 

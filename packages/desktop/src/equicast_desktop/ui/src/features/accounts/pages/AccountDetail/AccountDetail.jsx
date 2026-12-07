@@ -30,6 +30,7 @@ import { useRefreshTick } from '../../hooks/useRefreshTick.js';
 import { PieForm } from '../../components/PieForm/PieForm.jsx';
 import { PageLoading } from '../../../../shared/components/PageLoading/PageLoading.jsx';
 import { Spotlight } from '../../../../shared/components/Spotlight/Spotlight.jsx';
+import { Transactions } from '../../../../shared/components/Transactions/Transactions.jsx';
 import { SortMenu } from '../../../../shared/components/SortMenu/SortMenu.jsx';
 import {
   chooseHoldingSort,
@@ -47,7 +48,7 @@ import {
  *   profit: number, profit_pct: number, holdings: PiePosition[] }} Pie
  * @typedef {{ id: number, ticker: string, name: string, instrument_type: string, icon_url: string,
  *   quantity: number, average_price: number, price: number | null, value: number,
- *   profit: number, profit_pct: number }} Holding
+ *   profit: number, profit_pct: number, currency?: string }} Holding
  * @typedef {{ symbol: string, quantity: number, value: number, profit: number,
  *   profit_pct: number }} PiePosition
  */
@@ -98,6 +99,7 @@ export function AccountDetail({ user, balancesHidden = false }) {
   );
   const summary = useAccountSummary(user.id, accountId, tick);
   const [pies, setPies] = useState(/** @type {Pie[]} */ ([]));
+  const [version, setVersion] = useState(0);
   const [addingPie, setAddingPie] = useState(false);
   const combined = useMemo(() => combineHoldings(holdings, pies), [holdings, pies]);
   const held = new Set(holdings.map((holding) => holding.ticker.toUpperCase()));
@@ -155,7 +157,7 @@ export function AccountDetail({ user, balancesHidden = false }) {
 
   // The API values the holdings, so asking again is all it takes to refresh them.
   useEffect(() => {
-    if (tick === 0) return undefined;
+    if (tick === 0 && version === 0) return undefined;
     let current = true;
     getAccount(user.id, accountId)
       .then((item) => {
@@ -168,7 +170,7 @@ export function AccountDetail({ user, balancesHidden = false }) {
     return () => {
       current = false;
     };
-  }, [tick, user.id, accountId]);
+  }, [tick, version, user.id, accountId]);
 
   // Show the compact header once the page heading has scrolled out of view.
   const loaded = account !== null;
@@ -397,6 +399,25 @@ export function AccountDetail({ user, balancesHidden = false }) {
         holdings={combined}
         instruments={instruments}
         money={money}
+      />
+
+      <Transactions
+        key={account.id}
+        userId={user.id}
+        accountId={account.id}
+        choices={combined.map((item) => ({
+          symbol: item.symbol,
+          currency:
+            holdings.find((own) => own.ticker === item.symbol)?.base_currency ||
+            pies
+              .flatMap((pie) => pie.holdings)
+              .find((own) => own.symbol === item.symbol)?.base_currency,
+        }))}
+        held={holdings.map((own) => own.ticker)}
+        pies={pies.map(({ id, name }) => ({ id, name }))}
+        currency={user.currency || 'GBP'}
+        balancesHidden={balancesHidden}
+        onChanged={() => setVersion((was) => was + 1)}
       />
 
       <Drawer open={editing} title="Edit account" onClose={closeEditor}>

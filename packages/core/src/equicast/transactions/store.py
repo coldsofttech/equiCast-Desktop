@@ -78,6 +78,37 @@ class TransactionStore:
         )
         return TransactionPage(total, [_transaction(row) for row in rows])
 
+    def for_scope(
+        self,
+        user_id: int,
+        account_id: int,
+        pie_id: int | None = None,
+        page: int = 1,
+        size: int = 5,
+        side: str | None = None,
+        sort: str = "date",
+        ascending: bool = False,
+    ) -> TransactionPage:
+        """Return one page of the trades of every holding in a pie, or in the account and its pies.
+
+        Takes the same ``side`` and ``sort`` as :meth:`for_holding`.
+
+        Raises:
+            UnknownAccountError: If the user has no account with this id.
+            NotFoundError: If the account has no pie with this id.
+        """
+        from equicast.errors import NotFoundError
+        from equicast.models.transaction import TransactionPage
+
+        self._require_account(user_id, account_id)
+        if pie_id is not None and pie_id not in self._trades.pie_names(account_id):
+            raise NotFoundError("pie not found")
+        size = max(1, min(size, 100))
+        total, rows = self._trades.page(
+            account_id, None, size, (max(page, 1) - 1) * size, side, sort, ascending, pie_id
+        )
+        return TransactionPage(total, [_transaction(row) for row in rows])
+
     def add(
         self,
         user_id: int,
