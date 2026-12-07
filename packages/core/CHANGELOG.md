@@ -6,6 +6,7 @@ All notable changes to `equicast` are documented here. The format follows [Keep 
 
 ### Added
 
+- An account's value over time and its realised profit can be worked out from its trades, with its direct holdings and pies together.
 - A pie's realised profit and its change since the previous close can be worked out from its trades and prices.
 - Growth rates of several holdings can be blended into one by their current value.
 - A total value can be spread across asset classes (stocks, ETFs, funds and so on) and market cap bands (mega to micro), with the bands set in the market config.

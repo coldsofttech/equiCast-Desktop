@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 if TYPE_CHECKING:
     from equicast.db.database import Database
@@ -26,6 +26,17 @@ class PieTradeRepository:
 
     def trades(self, pie_id: int) -> list[PieTrade]:
         """Return the pie's trades that were not deleted, oldest first."""
+        from equicast.db.models import TransactionTable as T
+
+        return self._select(T.pie_id == pie_id)
+
+    def account_trades(self, account_id: int) -> list[PieTrade]:
+        """Return the trades kept straight in the account, outside any pie, oldest first."""
+        from equicast.db.models import TransactionTable as T
+
+        return self._select(T.account_id == account_id, T.pie_id == 0)
+
+    def _select(self, *conditions: Any) -> list[PieTrade]:
         from sqlalchemy import select
 
         from equicast.db.models import TransactionTable as T
@@ -33,7 +44,7 @@ class PieTradeRepository:
         with self._database.session() as session:
             rows = session.scalars(
                 select(T)
-                .where(T.pie_id == pie_id, T.deleted_at.is_(None))
+                .where(*conditions, T.deleted_at.is_(None))
                 .order_by(T.trade_date, T.id)
             )
             return [

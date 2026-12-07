@@ -6,11 +6,15 @@ from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from equicast.accounts.history import AccountHistory
     from equicast.accounts.store import AccountStore
 
-__all__ = ["AccountStore"]
+__all__ = ["AccountHistory", "AccountStore"]
 
-_LAZY = {"AccountStore": "equicast.accounts.store"}
+_LAZY = {
+    "AccountHistory": "equicast.accounts.history",
+    "AccountStore": "equicast.accounts.store",
+}
 
 
 def __getattr__(name: str) -> Any:

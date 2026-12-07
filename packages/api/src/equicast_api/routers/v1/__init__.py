@@ -5,6 +5,8 @@ from fastapi import APIRouter
 from equicast_api.routers.v1 import auth, logs, market, settings, users, whoami
 from equicast_api.routers.v1.users import isin, ticker_mappings
 from equicast_api.routers.v1.users.accounts import (
+    account_allocation,
+    account_history,
     accounts,
     holdings,
     imports,
@@ -25,6 +27,8 @@ router.include_router(transactions.router)
 router.include_router(imports.router)
 router.include_router(isin.router)
 router.include_router(ticker_mappings.router)
+router.include_router(account_history.router)
+router.include_router(account_allocation.router)
 router.include_router(pies.router)
 router.include_router(pie_history.router)
 router.include_router(pie_allocation.router)

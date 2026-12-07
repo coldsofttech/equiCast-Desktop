@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 __version__ = "0.1.0"
 
 if TYPE_CHECKING:
-    from equicast.accounts import AccountStore
+    from equicast.accounts import AccountHistory, AccountStore
     from equicast.community import (
         CommunityFundFamilies,
         CommunityIndexProviders,
@@ -68,6 +68,7 @@ __all__ = [
     "LOG_LEVELS",
     "Account",
     "AccountExistsError",
+    "AccountHistory",
     "AccountStore",
     "AlreadyExistsError",
     "AppSettingsStore",
@@ -133,7 +134,7 @@ __all__ = [
 
 # Each public name is imported from its module the first time it is used.
 _EXPORTS = {
-    "equicast.accounts": ("AccountStore",),
+    "equicast.accounts": ("AccountHistory", "AccountStore"),
     "equicast.community": ("CommunityFundFamilies", "CommunityIndexProviders", "CommunityTickers"),
     "equicast.db": ("default_db_path",),
     "equicast.errors": (

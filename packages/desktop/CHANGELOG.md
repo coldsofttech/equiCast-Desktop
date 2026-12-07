@@ -6,6 +6,7 @@ All notable changes to `equicast-desktop` are documented here. The format follow
 
 ### Added
 
+- An account page now matches a pie's: a header with today's change, an updated summary row and highlights (pies and direct holdings, best and worst holding and pie, largest weight, realised and unrealised profit), a value chart comparable with other accounts, sector, asset and market cap allocation, a CAGR card and a Holdings heatmap.
 - A pie page header now matches a holding's: it shows how many holdings the pie has, today's change, and Holdings and Today figures, with its best and worst holding, largest weight and realised and unrealised profit beneath.
 - A pie page shows a Holdings heatmap beneath the CAGR card, with tiles sized by value and coloured by total return, and small holdings grouped as Other.
 - A pie page shows a CAGR card beneath the allocations, with its holdings' growth over 1 to 10 years.

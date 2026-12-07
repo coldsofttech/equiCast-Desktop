@@ -1,9 +1,8 @@
 import { SummaryStrip } from '../../../../shared/components/SummaryStrip/SummaryStrip.jsx';
 import './AccountDetail.css';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { BsPencil, BsPlusLg, BsTrash, BsUpload } from 'react-icons/bs';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BsPlusLg } from 'react-icons/bs';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { formatMoneyCompact } from '../../../../utils/format.js';
 import { profitClass } from '../../../../utils/profit.js';
 import {
   createHolding,
@@ -19,6 +18,13 @@ import { EmptyState } from '../../../../shared/components/EmptyState/EmptyState.
 import { HoldingSearch } from '../../../../shared/components/HoldingSearch/HoldingSearch.jsx';
 import { HoldingCard } from '../../../../shared/components/HoldingCard/HoldingCard.jsx';
 import { ImportSourcePicker } from '../../components/ImportSourceSelect/ImportSourceSelect.jsx';
+import { AccountAllocations } from '../../components/AccountAllocations/AccountAllocations.jsx';
+import { AccountHeading } from '../../components/AccountHeading/AccountHeading.jsx';
+import { AccountHighlights } from '../../components/AccountHighlights/AccountHighlights.jsx';
+import { AccountValueChart } from '../../components/AccountValueChart/AccountValueChart.jsx';
+import { useAccountSummary } from '../../hooks/useAccountSummary.js';
+import { useInstrumentDetails } from '../../hooks/useInstrumentDetails.js';
+import { accountStats, accountSummaryItems, combineHoldings } from '../../utils/accountSummary.js';
 import { useImportFile } from '../../hooks/useImportFile.js';
 import { useRefreshTick } from '../../hooks/useRefreshTick.js';
 import { PieForm } from '../../components/PieForm/PieForm.jsx';
@@ -90,8 +96,25 @@ export function AccountDetail({ user, balancesHidden = false }) {
     user.live_refresh_minutes ?? 5,
     !account || account.unpriced_count > 0 || holdings.some((holding) => holding.price == null),
   );
+  const summary = useAccountSummary(user.id, accountId, tick);
   const [pies, setPies] = useState(/** @type {Pie[]} */ ([]));
   const [addingPie, setAddingPie] = useState(false);
+  const combined = useMemo(() => combineHoldings(holdings, pies), [holdings, pies]);
+  const held = new Set(holdings.map((holding) => holding.ticker.toUpperCase()));
+  const details = useInstrumentDetails(
+    combined.map((item) => item.symbol).filter((symbol) => !held.has(symbol)),
+  );
+  const instruments = useMemo(
+    () => ({
+      ...Object.fromEntries(
+        Object.entries(details).map(([symbol, d]) => [symbol.toUpperCase(), { name: d.name, icon_url: d.icon }]),
+      ),
+      ...Object.fromEntries(
+        holdings.map((h) => [h.ticker.toUpperCase(), { name: h.name, icon_url: h.icon_url }]),
+      ),
+    }),
+    [details, holdings],
+  );
   const [compact, setCompact] = useState(false);
   const headingRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const closeEditor = useCallback(() => setEditing(false), []);
@@ -185,6 +208,7 @@ export function AccountDetail({ user, balancesHidden = false }) {
   const hidden = '••••••';
   const pricing = account.unpriced_count > 0;
   const currency = user.currency || 'GBP';
+  const stats = accountStats(combined, pies, holdings.length);
   const totalSign = account.profit < 0 ? '-' : '+';
   /** @param {number} profit @param {number} percent */
   const profitText = (profit, percent) => {
@@ -209,50 +233,17 @@ export function AccountDetail({ user, balancesHidden = false }) {
           </span>
         </div>
       )}
-      <div className="page-heading" ref={headingRef}>
-        <div className="account-card-summary">
-          <Icon name={account.icon} size={72} />
-          <div>
-            <h2 className="eyebrow">Account</h2>
-            <h1 id="account-title" className="page-title">
-              {account.name}
-            </h1>
-            <span className="chip">{account.account_type}</span>
-            {account.vendor && <span className="chip">{account.vendor}</span>}
-            {account.description && <p className="muted">{account.description}</p>}
-          </div>
-        </div>
-        <div className="account-actions">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Import holdings"
-            title="Import holdings"
-            disabled={importFile.busy}
-            onClick={() => importFile.start(account)}
-          >
-            <BsUpload aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="icon-button icon-button-danger"
-            aria-label="Delete account"
-            title="Delete account"
-            onClick={() => setConfirming(true)}
-          >
-            <BsTrash aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Edit account"
-            title="Edit account"
-            onClick={() => setEditing(true)}
-          >
-            <BsPencil aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <AccountHeading
+        headingRef={headingRef}
+        account={account}
+        summary={summary}
+        hidden={balancesHidden}
+        money={money}
+        importing={importFile.busy}
+        onImport={() => importFile.start(account)}
+        onDelete={() => setConfirming(true)}
+        onEdit={() => setEditing(true)}
+      />
 
       {importFile.error && (
         <p className="login-error" role="alert">
@@ -260,40 +251,16 @@ export function AccountDetail({ user, balancesHidden = false }) {
         </p>
       )}
 
-      <SummaryStrip
-        items={[
-          {
-            label: 'Value',
-            value: balancesHidden ? hidden : money(account.value),
-            short: balancesHidden ? hidden : formatMoneyCompact(account.value, currency),
-          },
-          {
-            label: 'Invested',
-            value: balancesHidden ? hidden : money(account.cost),
-            short: balancesHidden ? hidden : formatMoneyCompact(account.cost, currency),
-          },
-          {
-            label: 'Profit / loss',
-            value: balancesHidden
-              ? hidden
-              : pricing
-                ? 'Loading…'
-                : `${totalSign}${money(Math.abs(account.profit))}`,
-            short: balancesHidden
-              ? hidden
-              : pricing
-                ? 'Loading…'
-                : `${totalSign}${formatMoneyCompact(Math.abs(account.profit), currency)}`,
-            pct: balancesHidden
-              ? '••••'
-              : pricing
-                ? ''
-                : `${totalSign}${Math.abs(account.profit_pct).toFixed(1)}%`,
-            profit: pricing ? 0 : account.profit,
-          },
-          { label: 'Income / dividends', value: balancesHidden ? hidden : money(0) },
-        ]}
+      <SummaryStrip compact items={accountSummaryItems(account, stats, summary, currency, balancesHidden)} />
+      <AccountHighlights
+        stats={stats}
+        profit={account.profit}
+        realised={summary?.realised ?? null}
+        hidden={balancesHidden}
+        money={money}
       />
+
+      <AccountValueChart user={user} accountId={account.id} accountName={account.name} />
 
       <div className="account-sections">
         <section aria-labelledby="pies-title">
@@ -422,6 +389,15 @@ export function AccountDetail({ user, balancesHidden = false }) {
           )}
         </section>
       </div>
+
+      <AccountAllocations
+        user={user}
+        accountId={account.id}
+        refreshKey={account}
+        holdings={combined}
+        instruments={instruments}
+        money={money}
+      />
 
       <Drawer open={editing} title="Edit account" onClose={closeEditor}>
         <AccountForm
