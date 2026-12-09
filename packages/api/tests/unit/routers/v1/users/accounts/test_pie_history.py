@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 from equicast_market import IntradaySeries, MarketDataError, PriceBar
-from equicast_market.models.intraday_bar import IntradayBar
+from equicast_market import IntradayBar
 from fastapi.testclient import TestClient
 
 Ids = tuple[int, int, int]
